@@ -79,8 +79,8 @@
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/fk-crafter/SelfMap.git
-cd SelfMap
+git clone https://github.com/fk-crafter/SoulType.git
+cd SoulType
 ```
 
 ### 2. Install dependencies
