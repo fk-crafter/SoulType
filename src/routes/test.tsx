@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { SoulLoader } from '@/components/ui/soul-loader'
 import { getArchetypeInfo } from '@/lib/archetypes'
+import { ShareMbtiCardButton } from '@/components/profile/ShareMbtiCardButton'
 import { questions as quizQuestions } from '../data/questions'
 import { useTranslation } from 'react-i18next'
 
@@ -285,7 +286,12 @@ function TestPage() {
             </p>
           </Card>
 
-          <div className="w-full pt-2 text-center">
+          <div className="flex w-full flex-col gap-3 pt-2 text-center">
+            <ShareMbtiCardButton
+              type={computedResult.type}
+              scores={scores}
+              userName={data?.user?.name || storedUser?.name}
+            />
             <Button
               type="button"
               onClick={() =>
@@ -298,7 +304,7 @@ function TestPage() {
               </span>
               <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
-            <p className="mt-3 text-xs text-[#c8c5d0]/60">
+            <p className="mt-1 text-xs text-[#c8c5d0]/60">
               {t('test.resultSubtext')}
             </p>
           </div>

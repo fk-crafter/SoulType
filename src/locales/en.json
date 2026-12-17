@@ -471,6 +471,15 @@
     "resultCtaLoggedIn": "Enter My Sanctuary & Meet My Soul Coach",
     "resultSubtext": "100% Free • Your Soul Coach is ready and calibrated to your profile"
   },
+  "shareCard": {
+    "button": "Share my MBTI card",
+    "modalTitle": "Your SoulType Card",
+    "download": "Download",
+    "share": "Share",
+    "downloaded": "Card downloaded as PNG!",
+    "error": "Unable to generate your card right now.",
+    "shareText": "My SoulType archetype is {{type}} ✨ Discover yours at www.soultype.app"
+  },
   "verify": {
     "unlocking": "Unlocking your Sanctuary...",
     "unlockingDesc": "Please wait while we verify your email address.",

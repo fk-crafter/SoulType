@@ -471,6 +471,15 @@
     "resultCtaLoggedIn": "Accéder à mon Sanctuaire & mon Soul Coach",
     "resultSubtext": "Gratuit • Votre Soul Coach est prêt et calibré sur votre profil"
   },
+  "shareCard": {
+    "button": "Partager ma carte MBTI",
+    "modalTitle": "Votre carte SoulType",
+    "download": "Télécharger",
+    "share": "Partager",
+    "downloaded": "Carte téléchargée en PNG !",
+    "error": "Impossible de générer votre carte pour le moment.",
+    "shareText": "Mon archétype SoulType est {{type}} ✨ Découvre le tien sur www.soultype.app"
+  },
   "verify": {
     "unlocking": "Ouverture de votre Sanctuaire...",
     "unlockingDesc": "Veuillez patienter pendant la vérification de votre adresse email.",

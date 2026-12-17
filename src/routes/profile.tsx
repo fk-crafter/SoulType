@@ -10,6 +10,7 @@ import { DashboardBottomNav } from '@/components/layout/DashboardBottomNav'
 import { SoulLoader } from '@/components/ui/soul-loader'
 import { useTranslation } from 'react-i18next'
 import { getLocalizedInsight } from '@/lib/archetypes'
+import { ShareMbtiCardButton } from '@/components/profile/ShareMbtiCardButton'
 
 export const Route = createFileRoute('/profile')({
   component: ProfilePage,
@@ -162,6 +163,13 @@ function ProfilePage() {
                 ? t('profile.manage')
                 : t('profile.upgrade')}
             </Link>
+          </div>
+          <div className="mt-5 w-full max-w-xs">
+            <ShareMbtiCardButton
+              type={profile.type}
+              scores={scores}
+              userName={profile.name}
+            />
           </div>
         </div>
 
