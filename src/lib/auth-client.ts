@@ -24,6 +24,7 @@ export const authClient = createAuthClient({
         insight: { type: 'string', required: false },
         avatarSeed: { type: 'string', required: false },
         scores: { type: 'string', required: false },
+        hasSeenTour: { type: 'boolean', required: false },
         plan: { type: 'string', required: false, input: false },
         isAdmin: { type: 'boolean', required: false, input: false },
         cancelAtPeriodEnd: { type: 'boolean', required: false, input: false },

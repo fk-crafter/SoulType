@@ -78,12 +78,12 @@ export function PushNotificationSettings({ userId }: { userId: string }) {
 
   return (
     <Card className="border border-white/5 bg-[rgba(197,192,254,0.02)] backdrop-blur-xl p-6 shadow-xl rounded-[2rem]">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#e9c349]/20 bg-[#e9c349]/10 text-[#e9c349]">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#e9c349]/20 bg-[#e9c349]/10 text-[#e9c349]">
             <Bell className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="font-serif text-xl text-[#c9ebd0]">
               {t('notifications.title', 'Rappels & Notifications')}
             </h2>
@@ -94,8 +94,8 @@ export function PushNotificationSettings({ userId }: { userId: string }) {
         </div>
 
         {isSubscribed && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
             {t('notifications.active', 'Activé')}
           </span>
         )}

@@ -25,6 +25,7 @@ model User {
   currentPeriodEnd    DateTime?
 
   isAdmin             Boolean        @default(false)
+  hasSeenTour         Boolean        @default(false)
 
   type                String?  
   gender              String?    

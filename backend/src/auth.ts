@@ -127,6 +127,12 @@ export const auth = betterAuth({
       insight: { type: 'string', required: false, input: true },
       avatarSeed: { type: 'string', required: false, input: true },
       scores: { type: 'string', required: false, input: true },
+      hasSeenTour: {
+        type: 'boolean',
+        required: false,
+        defaultValue: false,
+        input: true,
+      },
       plan: {
         type: 'string',
         required: false,

@@ -133,8 +133,12 @@ function DashboardPage() {
   useEffect(() => {
     if (!user) return
 
-    const hasSeenOnboarding = localStorage.getItem(`onboarding_${user.id}`)
-    const hasSeenTour = localStorage.getItem(`guided_tour_${user.id}`)
+    const hasSeenOnboarding =
+      Boolean(user.hasSeenTour) ||
+      Boolean(localStorage.getItem(`onboarding_${user.id}`))
+    const hasSeenTour =
+      Boolean(user.hasSeenTour) ||
+      Boolean(localStorage.getItem(`guided_tour_${user.id}`))
 
     if (user.type && !isAvatarGenerated(user.avatarSeed)) {
       const timer = setTimeout(() => {
@@ -168,14 +172,20 @@ function DashboardPage() {
       localStorage.setItem(`onboarding_${user.id}`, 'true')
     }
     setShowReveal(false)
-    if (user && !localStorage.getItem(`guided_tour_${user.id}`)) {
+    if (
+      user &&
+      !user.hasSeenTour &&
+      !localStorage.getItem(`guided_tour_${user.id}`)
+    ) {
       setTimeout(() => setShowTour(true), 300)
     }
   }
 
   const handleCompleteTour = () => {
     if (user) {
+      localStorage.setItem(`onboarding_${user.id}`, 'true')
       localStorage.setItem(`guided_tour_${user.id}`, 'true')
+      void authClient.updateUser({ hasSeenTour: true } as any)
     }
     setShowTour(false)
   }
