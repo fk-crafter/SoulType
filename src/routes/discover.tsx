@@ -10,6 +10,26 @@ import { useUserStore } from '@/store/userStore'
 
 export const Route = createFileRoute('/discover')({
   component: DiscoverPage,
+  head: () => ({
+    meta: [
+      { title: 'Explore the 16 MBTI Archetypes — SoulType' },
+      {
+        name: 'description',
+        content:
+          'Explore all 16 MBTI personality archetypes across Analysts, Diplomats, Sentinels, and Explorers on SoulType.',
+      },
+      { property: 'og:url', content: 'https://www.soultype.app/discover' },
+      {
+        property: 'og:title',
+        content: 'Explore the 16 MBTI Archetypes — SoulType',
+      },
+      {
+        property: 'og:description',
+        content:
+          'Browse the 16 MBTI personality types, their cognitive strengths, and how each mind works.',
+      },
+    ],
+  }),
 })
 
 const PERSONALITIES = [

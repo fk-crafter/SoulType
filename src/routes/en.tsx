@@ -7,11 +7,22 @@ export const Route = createFileRoute('/en')({
   component: EnglishRoutePage,
   head: () => ({
     meta: [
-      { title: 'SoulType | Discover Your Essence' },
+      { title: 'SoulType — AI Personality Test, Daily Journal & Soul Coach' },
       {
         name: 'description',
         content:
-          'Discover your psychological profile and engage daily with your personal AI life coach.',
+          'Discover your MBTI archetype, talk with your personalized AI Soul Coach, track your daily emotional journal, and unlock weekly psychological syntheses.',
+      },
+      { property: 'og:url', content: 'https://www.soultype.app/en' },
+      { property: 'og:locale', content: 'en_US' },
+      {
+        property: 'og:title',
+        content: 'SoulType — Discover Your Archetype. Master Your Mind.',
+      },
+      {
+        property: 'og:description',
+        content:
+          'Free MBTI personality test, personalized AI Soul Coach, daily journal, and weekly psychological syntheses.',
       },
     ],
   }),

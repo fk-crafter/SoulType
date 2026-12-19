@@ -23,7 +23,24 @@ import { useTranslation } from 'react-i18next'
 export const Route = createFileRoute('/test')({
   component: TestPage,
   head: () => ({
-    meta: [{ title: 'SoulType | Discover Your Essence' }],
+    meta: [
+      { title: 'Free MBTI Personality Test (2 min) — SoulType' },
+      {
+        name: 'description',
+        content:
+          'Take the free 20-question MBTI cognitive assessment on SoulType to uncover your 5 psychological axes, strengths, and personalized AI Soul Coach.',
+      },
+      { property: 'og:url', content: 'https://www.soultype.app/test' },
+      {
+        property: 'og:title',
+        content: 'Free MBTI Personality Test (2 min) — SoulType',
+      },
+      {
+        property: 'og:description',
+        content:
+          'Discover your MBTI archetype and 5 psychological axes in 2 minutes for free.',
+      },
+    ],
   }),
   loader: async () => {
     return { questions: quizQuestions }

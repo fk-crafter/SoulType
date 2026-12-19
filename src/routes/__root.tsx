@@ -52,7 +52,66 @@ export const Route = createRootRoute({
           'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0',
       },
       {
-        title: 'SoulType',
+        title: 'SoulType — AI Personality Test, Daily Journal & Soul Coach',
+      },
+      {
+        name: 'description',
+        content:
+          'Discover your MBTI archetype, talk with your personalized AI Soul Coach, track your daily emotional journal, and unlock weekly psychological syntheses.',
+      },
+      {
+        property: 'og:type',
+        content: 'website',
+      },
+      {
+        property: 'og:site_name',
+        content: 'SoulType',
+      },
+      {
+        property: 'og:url',
+        content: 'https://www.soultype.app',
+      },
+      {
+        property: 'og:title',
+        content: 'SoulType — Discover Your Archetype. Master Your Mind.',
+      },
+      {
+        property: 'og:description',
+        content:
+          'AI-powered introspection sanctuary: free MBTI personality test, personalized AI Soul Coach, daily emotional journal, and weekly psychological syntheses.',
+      },
+      {
+        property: 'og:image',
+        content: 'https://www.soultype.app/og-image.png',
+      },
+      {
+        property: 'og:image:width',
+        content: '1200',
+      },
+      {
+        property: 'og:image:height',
+        content: '630',
+      },
+      {
+        property: 'og:image:alt',
+        content: 'SoulType — AI Introspection Sanctuary',
+      },
+      {
+        name: 'twitter:card',
+        content: 'summary_large_image',
+      },
+      {
+        name: 'twitter:title',
+        content: 'SoulType — Discover Your Archetype. Master Your Mind.',
+      },
+      {
+        name: 'twitter:description',
+        content:
+          'Free MBTI personality test, personalized AI Soul Coach, daily journal, and weekly syntheses.',
+      },
+      {
+        name: 'twitter:image',
+        content: 'https://www.soultype.app/og-image.png',
       },
       {
         name: 'theme-color',
@@ -83,6 +142,31 @@ export const Route = createRootRoute({
       {
         rel: 'apple-touch-icon',
         href: '/logo.png',
+      },
+      {
+        rel: 'canonical',
+        href: 'https://www.soultype.app',
+      },
+    ],
+    scripts: [
+      {
+        type: 'application/ld+json',
+        children: JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'WebApplication',
+          name: 'SoulType',
+          url: 'https://www.soultype.app',
+          applicationCategory: 'LifestyleApplication',
+          operatingSystem: 'All',
+          description:
+            'AI-powered introspection sanctuary: free MBTI personality test, personalized AI Soul Coach, daily emotional journal, and weekly psychological syntheses.',
+          image: 'https://www.soultype.app/og-image.png',
+          offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'EUR',
+          },
+        }),
       },
     ],
   }),

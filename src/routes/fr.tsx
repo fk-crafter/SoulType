@@ -7,11 +7,22 @@ export const Route = createFileRoute('/fr')({
   component: FrenchRoutePage,
   head: () => ({
     meta: [
-      { title: 'SoulType | Découvrez Votre Essence' },
+      { title: 'SoulType — Test MBTI, Journal & Soul Coach IA' },
       {
         name: 'description',
         content:
-          'Découvrez votre profil psychologique et échangez au quotidien avec votre coach de vie IA personnel.',
+          'Découvrez votre archétype MBTI, échangez avec votre Soul Coach IA personnalisé, tenez votre journal émotionnel et recevez votre synthèse hebdomadaire.',
+      },
+      { property: 'og:url', content: 'https://www.soultype.app/fr' },
+      { property: 'og:locale', content: 'fr_FR' },
+      {
+        property: 'og:title',
+        content: 'SoulType — Découvrez votre archétype. Maîtrisez votre esprit.',
+      },
+      {
+        property: 'og:description',
+        content:
+          'Test de personnalité MBTI gratuit, Soul Coach IA personnalisé, journal quotidien et synthèses psychologiques hebdomadaires.',
       },
     ],
   }),
