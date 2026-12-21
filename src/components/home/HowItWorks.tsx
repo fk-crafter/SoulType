@@ -75,7 +75,7 @@ export function HowItWorks() {
 
         ScrollTrigger.create({
           trigger: pinWrap,
-          start: 'top 14%',
+          start: 'top 20%',
           end: 'bottom bottom',
           scrub: 0.5,
           onUpdate: (self) => {
@@ -125,7 +125,7 @@ export function HowItWorks() {
         ref={pinWrapRef}
         className="relative z-10 hidden w-full lg:block lg:h-[240vh]"
       >
-        <div className="sticky top-24 grid w-full grid-cols-12 items-center gap-12 py-6">
+        <div className="sticky top-36 grid w-full grid-cols-12 items-center gap-12 py-6">
         <div className="relative col-span-6 flex flex-col gap-6 pl-8">
           <div className="absolute bottom-6 left-2 top-6 w-px bg-[#e9c349]/15" />
           <div
