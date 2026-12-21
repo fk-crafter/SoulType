@@ -22,7 +22,26 @@ export function FeaturesBento() {
   const { t } = useTranslation()
   const journalRef = useRef<HTMLDivElement>(null)
   const scoreRef = useRef<HTMLDivElement>(null)
+  const chatCardRef = useRef<HTMLDivElement>(null)
   const [isJournalOpen, setIsJournalOpen] = useState(false)
+  const [isAiTyping, setIsAiTyping] = useState(true)
+
+  const isChatInView = useInView(chatCardRef, { amount: 0.75 })
+
+  useEffect(() => {
+    if (!isChatInView) {
+      setIsAiTyping(true)
+      return
+    }
+    let timeoutId: ReturnType<typeof setTimeout>
+    const cycle = (typing: boolean) => {
+      setIsAiTyping(typing)
+      timeoutId = setTimeout(() => cycle(!typing), typing ? 1600 : 3800)
+    }
+    setIsAiTyping(true)
+    timeoutId = setTimeout(() => cycle(false), 1600)
+    return () => clearTimeout(timeoutId)
+  }, [isChatInView])
 
   const isScoreInView = useInView(scoreRef, { once: true })
   const scoreCount = useMotionValue(0)
@@ -67,9 +86,10 @@ export function FeaturesBento() {
 
       <div className="grid w-full auto-rows-85 grid-cols-1 gap-6 md:grid-cols-3">
         <motion.div
+          ref={chatCardRef}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-50px' }}
+          viewport={{ once: true, margin: '-220px' }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
           className="md:col-span-2"
         >
@@ -100,9 +120,22 @@ export function FeaturesBento() {
               <div className="self-end rounded-2xl rounded-tr-sm bg-[#e9c349]/20 px-4 py-2 text-xs text-[#e9c349]">
                 {t('features.chatExampleUser')}
               </div>
-              <div className="self-start rounded-2xl rounded-tl-sm bg-white/5 px-4 py-2 text-xs text-[#c9ebd0]">
-                {t('features.chatExampleAi')}
-              </div>
+              {isAiTyping ? (
+                <div className="flex w-fit items-center gap-1.5 self-start rounded-2xl rounded-tl-sm bg-white/5 px-4 py-2.5">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#c9ebd0]/80 [animation-delay:0ms]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#c9ebd0]/80 [animation-delay:150ms]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#c9ebd0]/80 [animation-delay:300ms]" />
+                </div>
+              ) : (
+                <motion.div
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.35, ease: 'easeOut' }}
+                  className="self-start rounded-2xl rounded-tl-sm bg-white/5 px-4 py-2 text-xs text-[#c9ebd0]"
+                >
+                  {t('features.chatExampleAi')}
+                </motion.div>
+              )}
             </div>
           </Card>
         </motion.div>
@@ -110,7 +143,7 @@ export function FeaturesBento() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-50px' }}
+          viewport={{ once: true, margin: '-220px' }}
           transition={{ duration: 0.5, delay: 0.1, ease: 'easeOut' }}
           className="md:row-span-2"
         >
@@ -172,7 +205,7 @@ export function FeaturesBento() {
           ref={scoreRef}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-50px' }}
+          viewport={{ once: true, margin: '-220px' }}
           transition={{ duration: 0.5, delay: 0.2, ease: 'easeOut' }}
         >
           <Card className="group relative flex h-full flex-col justify-between overflow-hidden border border-[#e9c349]/20 bg-[rgba(233,195,73,0.02)] p-6 transition-colors hover:bg-[rgba(233,195,73,0.05)] backdrop-blur-xl md:p-8">
@@ -214,7 +247,7 @@ export function FeaturesBento() {
           ref={journalRef}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-50px' }}
+          viewport={{ once: true, margin: '-220px' }}
           transition={{ duration: 0.5, delay: 0.3, ease: 'easeOut' }}
         >
           <Card
