@@ -64,6 +64,16 @@ export class NotificationsController {
     return this.notificationsService.sendTestNotification(userId, userLang);
   }
 
+  @Get('cron/morning')
+  @SkipThrottle()
+  async triggerVercelMorningCron(
+    @Headers('authorization') authHeader?: string,
+    @Headers('x-cron-secret') cronHeader?: string,
+  ) {
+    this.verifyCronAuth(authHeader, cronHeader);
+    return this.notificationsService.broadcastMorningReminders(false);
+  }
+
   @Get('cron/evening')
   @SkipThrottle()
   async triggerVercelEveningCron(
@@ -89,12 +99,16 @@ export class NotificationsController {
   async triggerScheduledReminders(
     @Headers('authorization') authHeader?: string,
     @Headers('x-cron-secret') cronHeader?: string,
-    @Body() body?: { type?: 'evening' | 'sunday'; force?: boolean },
+    @Body() body?: { type?: 'morning' | 'evening' | 'sunday'; force?: boolean },
   ) {
     this.verifyCronAuth(authHeader, cronHeader);
 
     const type = body?.type || 'evening';
     const force = Boolean(body?.force);
+
+    if (type === 'morning') {
+      return this.notificationsService.broadcastMorningReminders(force);
+    }
 
     if (type === 'sunday') {
       return this.notificationsService.broadcastSundaySynthesisReminders(force);

@@ -28,6 +28,7 @@ export class NotificationsService {
   private readonly privateKey = process.env.VAPID_PRIVATE_KEY || '';
   private readonly subject =
     process.env.VAPID_SUBJECT || 'mailto:khhfofo93@gmail.com';
+  private lastMorningBroadcastDate: string | null = null;
   private lastEveningBroadcastDate: string | null = null;
   private lastSundayBroadcastDate: string | null = null;
 
@@ -167,6 +168,11 @@ export class NotificationsService {
     return new Date().toISOString().slice(0, 10);
   }
 
+  @Cron('0 9 * * *', { timeZone: 'Europe/Paris' })
+  async handleScheduledMorningReminders() {
+    return this.broadcastMorningReminders();
+  }
+
   @Cron('0 20 * * *', { timeZone: 'Europe/Paris' })
   async handleScheduledEveningReminders() {
     return this.broadcastEveningReminders();
@@ -175,6 +181,63 @@ export class NotificationsService {
   @Cron('0 18 * * 0', { timeZone: 'Europe/Paris' })
   async handleScheduledSundaySynthesisReminders() {
     return this.broadcastSundaySynthesisReminders();
+  }
+
+  async broadcastMorningReminders(force = false) {
+    const today = this.getTodayKey();
+    if (!force && this.lastMorningBroadcastDate === today) {
+      return { skipped: true, reason: 'Already sent today' };
+    }
+    this.lastMorningBroadcastDate = today;
+
+    const subscriberRows = await this.prisma.pushSubscription.findMany({
+      distinct: ['userId'],
+      select: { userId: true },
+    });
+
+    let sentUsers = 0;
+    let totalDelivered = 0;
+
+    for (const { userId } of subscriberRows) {
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+        select: { name: true, insight: true },
+      });
+
+      const isEn =
+        Boolean(user?.insight) &&
+        /\b(the|your|you|with|and)\b/i.test(user?.insight || '') &&
+        !/[éèêàùçîôœ]/i.test(user?.insight || '');
+
+      const firstName = user?.name ? user.name.split(' ')[0] : '';
+
+      const payload: PushPayload = isEn
+        ? {
+            title: firstName
+              ? `Good morning, ${firstName} ☀️`
+              : 'Good morning ☀️',
+            body: 'Start your day with clarity: check in with your Soul Coach or write a quick morning note.',
+            url: '/chat',
+            tag: `morning-checkin-${today}`,
+          }
+        : {
+            title: firstName ? `Bonjour ${firstName} ☀️` : 'Bonjour ☀️',
+            body: 'Commencez la journée avec clarté : échangez avec votre Soul Coach ou notez votre intention du matin.',
+            url: '/chat',
+            tag: `morning-checkin-${today}`,
+          };
+
+      const res = await this.sendToUser(userId, payload);
+      if (res.success > 0) {
+        sentUsers++;
+        totalDelivered += res.success;
+      }
+    }
+
+    this.logger.log(
+      `[Morning Reminders] Sent to ${sentUsers} user(s) (${totalDelivered} device(s))`,
+    );
+    return { skipped: false, sentUsers, totalDelivered };
   }
 
   async broadcastEveningReminders(force = false) {
