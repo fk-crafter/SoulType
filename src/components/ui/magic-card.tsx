@@ -41,7 +41,9 @@ export function MagicCard({
       )}
       {...props}
     >
-      <div className="relative z-10 w-full p-8">{children}</div>
+      <div className="relative z-10 flex w-full flex-1 flex-col p-8">
+        {children}
+      </div>
       <motion.div
         className="pointer-events-none absolute -inset-px rounded-xl opacity-0 transition duration-300 group-hover:opacity-100"
         style={{

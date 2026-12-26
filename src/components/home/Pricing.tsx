@@ -1,40 +1,85 @@
-import { motion } from 'motion/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { Check, Sparkles, MessageSquare, Brain, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Link } from '@tanstack/react-router'
 import { MagicCard } from '@/components/ui/magic-card'
 import { useTranslation } from 'react-i18next'
 
+gsap.registerPlugin(ScrollTrigger)
+
 export function Pricing() {
   const { t } = useTranslation()
   const [isYearly, setIsYearly] = useState(true)
+  const sectionRef = useRef<HTMLElement>(null)
+  const priceRef = useRef<HTMLSpanElement>(null)
+  const hasMountedRef = useRef(false)
+
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section) return
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        scrollTrigger: {
+          trigger: section,
+          start: 'top 78%',
+          once: true,
+        },
+        defaults: { ease: 'power3.out' },
+      })
+
+      tl.from('.pricing-heading', {
+        y: 32,
+        opacity: 0,
+        duration: 0.8,
+      }).from(
+        '.pricing-card',
+        {
+          y: 44,
+          scale: 0.95,
+          opacity: 0,
+          duration: 0.8,
+          stagger: 0.14,
+        },
+        '-=0.45',
+      )
+    }, section)
+
+    return () => ctx.revert()
+  }, [])
+
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true
+      return
+    }
+    if (priceRef.current) {
+      gsap.fromTo(
+        priceRef.current,
+        { y: -10, opacity: 0, scale: 0.9 },
+        { y: 0, opacity: 1, scale: 1, duration: 0.35, ease: 'back.out(1.7)' },
+      )
+    }
+  }, [isYearly])
 
   return (
-    <section className="relative z-10 mt-32 flex w-full flex-col items-center px-6">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true, margin: '-100px' }}
-        transition={{ duration: 0.5, ease: 'easeOut' }}
-        className="mb-12 text-center"
-      >
+    <section
+      ref={sectionRef}
+      className="relative z-10 mt-32 flex w-full flex-col items-center px-6"
+    >
+      <div className="pricing-heading mb-12 text-center">
         <h2 className="font-serif text-3xl font-normal text-[#c9ebd0] sm:text-4xl md:text-5xl">
           {t('pricing.heading')}
         </h2>
         <p className="mx-auto mt-4 max-w-2xl text-lg text-[#c8c5d0]">
           {t('pricing.subheading')}
         </p>
-      </motion.div>
+      </div>
 
       <div className="flex w-full flex-col items-center justify-center gap-8 md:flex-row md:items-stretch md:gap-6 lg:gap-10">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-50px' }}
-          transition={{ duration: 0.5, ease: 'easeOut' }}
-          className="w-full max-w-95"
-        >
+        <div className="pricing-card w-full max-w-95 will-change-transform">
           <MagicCard
             gradientColor="rgba(201, 235, 208, 0.15)"
             className="flex h-full w-full flex-col backdrop-blur-xl"
@@ -56,15 +101,15 @@ export function Pricing() {
               </div>
 
               <ul className="mb-10 flex flex-1 flex-col gap-5">
-                <li className="flex items-start gap-3 text-sm text-[#c8c5d0]">
+                <li className="pricing-feature flex items-start gap-3 text-sm text-[#c8c5d0]">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#c9ebd0]/50" />
                   <span>{t('pricing.seekerFeature1')}</span>
                 </li>
-                <li className="flex items-start gap-3 text-sm text-[#c8c5d0]">
+                <li className="pricing-feature flex items-start gap-3 text-sm text-[#c8c5d0]">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#c9ebd0]/50" />
                   <span>{t('pricing.seekerFeature2')}</span>
                 </li>
-                <li className="flex items-start gap-3 text-sm text-[#c8c5d0]">
+                <li className="pricing-feature flex items-start gap-3 text-sm text-[#c8c5d0]">
                   <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#c9ebd0]/50" />
                   <span>{t('pricing.seekerFeature3')}</span>
                 </li>
@@ -79,15 +124,9 @@ export function Pricing() {
               </Button>
             </div>
           </MagicCard>
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-50px' }}
-          transition={{ duration: 0.5, delay: 0.2, ease: 'easeOut' }}
-          className="w-full max-w-95 md:scale-105"
-        >
+        <div className="pricing-card w-full max-w-95 will-change-transform md:scale-105">
           <MagicCard
             gradientColor="rgba(233, 195, 73, 0.2)"
             className="flex h-full w-full flex-col border-[#e9c349]/30 bg-[rgba(233,195,73,0.02)] shadow-[0_0_40px_rgba(233,195,73,0.15)] backdrop-blur-xl"
@@ -98,9 +137,9 @@ export function Pricing() {
                   {t('pricing.sanctuaryTag')}
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-black/40 px-2.5 py-1 backdrop-blur-md whitespace-nowrap">
+                <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/10 bg-black/40 px-2.5 py-1 backdrop-blur-md">
                   <span
-                    className={`text-[11px] font-semibold tracking-wide whitespace-nowrap select-none transition-colors ${!isYearly ? 'text-[#e9c349]' : 'text-[#c8c5d0]/50'}`}
+                    className={`select-none whitespace-nowrap text-[11px] font-semibold tracking-wide transition-colors ${!isYearly ? 'text-[#e9c349]' : 'text-[#c8c5d0]/50'}`}
                   >
                     Mo
                   </span>
@@ -115,7 +154,7 @@ export function Pricing() {
                     />
                   </button>
                   <span
-                    className={`text-[11px] font-semibold tracking-wide whitespace-nowrap select-none transition-colors ${isYearly ? 'text-[#e9c349]' : 'text-[#c8c5d0]/50'}`}
+                    className={`select-none whitespace-nowrap text-[11px] font-semibold tracking-wide transition-colors ${isYearly ? 'text-[#e9c349]' : 'text-[#c8c5d0]/50'}`}
                   >
                     Yr
                   </span>
@@ -130,7 +169,10 @@ export function Pricing() {
                   {t('pricing.sanctuarySubtitle')}
                 </p>
                 <div className="mt-6 flex items-baseline gap-1">
-                  <span className="text-4xl font-bold text-[#e9c349]">
+                  <span
+                    ref={priceRef}
+                    className="inline-block text-4xl font-bold text-[#e9c349]"
+                  >
                     ${isYearly ? '12' : '15'}
                   </span>
                   <span className="text-sm text-[#c8c5d0]/70">
@@ -152,19 +194,19 @@ export function Pricing() {
               </div>
 
               <ul className="mb-10 flex flex-1 flex-col gap-5">
-                <li className="flex items-start gap-3 text-sm text-[#c9ebd0]">
+                <li className="pricing-feature flex items-start gap-3 text-sm text-[#c9ebd0]">
                   <MessageSquare className="mt-0.5 h-4 w-4 shrink-0 text-[#e9c349]" />
                   <span>{t('pricing.sanctuaryFeature1')}</span>
                 </li>
-                <li className="flex items-start gap-3 text-sm text-[#c9ebd0]">
+                <li className="pricing-feature flex items-start gap-3 text-sm text-[#c9ebd0]">
                   <Brain className="mt-0.5 h-4 w-4 shrink-0 text-[#e9c349]" />
                   <span>{t('pricing.sanctuaryFeature2')}</span>
                 </li>
-                <li className="flex items-start gap-3 text-sm text-[#c9ebd0]">
+                <li className="pricing-feature flex items-start gap-3 text-sm text-[#c9ebd0]">
                   <Zap className="mt-0.5 h-4 w-4 shrink-0 text-[#e9c349]" />
                   <span>{t('pricing.sanctuaryFeature3')}</span>
                 </li>
-                <li className="flex items-start gap-3 text-sm text-[#c9ebd0]">
+                <li className="pricing-feature flex items-start gap-3 text-sm text-[#c9ebd0]">
                   <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#e9c349]" />
                   <span>{t('pricing.sanctuaryFeature4')}</span>
                 </li>
@@ -178,7 +220,7 @@ export function Pricing() {
               </Button>
             </div>
           </MagicCard>
-        </motion.div>
+        </div>
       </div>
     </section>
   )
