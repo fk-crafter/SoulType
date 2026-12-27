@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Search, Sparkles } from 'lucide-react'
-import { DashboardBottomNav } from '@/components/layout/DashboardBottomNav'
 import { useTranslation } from 'react-i18next'
 import { authClient } from '@/lib/auth-client'
 import { useUserStore } from '@/store/userStore'
@@ -367,8 +366,6 @@ function DiscoverPage() {
           </div>
         )}
       </main>
-
-      <DashboardBottomNav />
     </div>
   )
 }

@@ -16,7 +16,6 @@ import { OnboardingReveal } from '@/components/dashboard/OnboardingReveal'
 import { GuidedTour } from '@/components/dashboard/GuidedTour'
 import { DashboardHeader } from '@/components/dashboard/DashboardHeader'
 import { toast } from 'sonner'
-import { DashboardBottomNav } from '@/components/layout/DashboardBottomNav'
 import { useUserStore } from '@/store/userStore'
 import { PwaPrompt } from '#/components/layout/PwaPrompt'
 import { NotificationPrompt } from '@/components/layout/NotificationPrompt'
@@ -547,7 +546,6 @@ function DashboardPage() {
       </main>
       <PwaPrompt />
       <NotificationPrompt user={user} />
-      <DashboardBottomNav />
     </div>
   )
 }

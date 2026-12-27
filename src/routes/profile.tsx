@@ -6,7 +6,6 @@ import { CalibrationScore } from '@/components/profile/CalibrationScore'
 import { authClient } from '@/lib/auth-client'
 import { useUserStore } from '@/store/userStore'
 import { useEffect, useState } from 'react'
-import { DashboardBottomNav } from '@/components/layout/DashboardBottomNav'
 import { SoulLoader } from '@/components/ui/soul-loader'
 import { useTranslation } from 'react-i18next'
 import { getLocalizedInsight } from '@/lib/archetypes'
@@ -249,8 +248,6 @@ function ProfilePage() {
           </Card>
         </div>
       </main>
-
-      <DashboardBottomNav />
     </div>
   )
 }

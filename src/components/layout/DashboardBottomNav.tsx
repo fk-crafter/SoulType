@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { motion, useSpring, useTransform } from 'motion/react'
 import { MessageSquare, BookMarked, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 let cachedCapsuleMapUrl = ''
-let previousRouteIndex: number | null = null
 
 function LotusIcon({ className }: { className?: string }) {
   return (
@@ -91,30 +91,38 @@ export function DashboardBottomNav() {
   ] as const
 
   const count = navItems.length
-  const slotWidthPct = 100 / count
-
-  const activeRouteIndex = Math.max(
-    0,
-    navItems.findIndex(
-      (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
-    ),
+  const matchedIndex = navItems.findIndex(
+    (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
   )
+  const activeRouteIndex =
+    matchedIndex !== -1 ? matchedIndex : pathname === '/discover' || pathname === '/subscription' ? 3 : 0
 
   const trackRef = useRef<HTMLDivElement>(null)
+  const hasMeasuredRef = useRef(false)
+  const prevIndexRef = useRef(activeRouteIndex)
+
   const [displacementUrl, setDisplacementUrl] = useState('')
-  const [trackWidth, setTrackWidth] = useState(360)
+  const [trackWidth, setTrackWidth] = useState(368)
   const [isDragging, setIsDragging] = useState(false)
-  const [isFlightStretching, setIsFlightStretching] = useState(false)
-  const [pillCenterPct, setPillCenterPct] = useState<number | null>(null)
-  const [animatedIndex, setAnimatedIndex] = useState<number>(() =>
-    previousRouteIndex !== null ? previousRouteIndex : activeRouteIndex,
-  )
-  const [velocityStretch, setVelocityStretch] = useState(0)
+  const [hoveredIndex, setHoveredIndex] = useState(activeRouteIndex)
+  const [pendingIndex, setPendingIndex] = useState<number | null>(null)
+
+  const pillWidthPx = trackWidth / count
+  const visualTargetIndex = pendingIndex ?? activeRouteIndex
+
+  const pillX = useSpring(activeRouteIndex * pillWidthPx, {
+    stiffness: 310,
+    damping: 29,
+    mass: 0.85,
+  })
+  const pillScaleX = useSpring(1, { stiffness: 340, damping: 22, mass: 0.7 })
+  const pillScaleY = useSpring(1, { stiffness: 340, damping: 22, mass: 0.7 })
+  const innerCounterX = useTransform(pillX, (x) => -x)
 
   const pointerStartRef = useRef<{
     pointerId: number
     startX: number
-    offsetPct: number
+    startPillX: number
   } | null>(null)
   const lastPointerRef = useRef<{ x: number; time: number } | null>(null)
 
@@ -125,93 +133,127 @@ export function DashboardBottomNav() {
   useEffect(() => {
     const el = trackRef.current
     if (!el) return
-    const update = () => setTrackWidth(el.getBoundingClientRect().width)
+    const update = () => {
+      const w = el.getBoundingClientRect().width
+      if (w <= 0) return
+      setTrackWidth(w)
+      if (!hasMeasuredRef.current) {
+        hasMeasuredRef.current = true
+        pillX.jump((w / count) * visualTargetIndex)
+      }
+    }
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+  }, [count, pillX, visualTargetIndex])
 
   useEffect(() => {
-    if (previousRouteIndex !== null && previousRouteIndex !== activeRouteIndex) {
-      setIsFlightStretching(true)
-      const raf = requestAnimationFrame(() => {
-        setAnimatedIndex(activeRouteIndex)
-      })
-      const timer = setTimeout(() => {
-        setIsFlightStretching(false)
-      }, 260)
-      previousRouteIndex = activeRouteIndex
-      return () => {
-        cancelAnimationFrame(raf)
-        clearTimeout(timer)
-      }
+    setPendingIndex(null)
+    if (!isDragging) {
+      setHoveredIndex(activeRouteIndex)
     }
-    setAnimatedIndex(activeRouteIndex)
-    previousRouteIndex = activeRouteIndex
-  }, [activeRouteIndex])
+  }, [pathname, activeRouteIndex, isDragging])
 
-  const restingCenterPct = (animatedIndex + 0.5) * slotWidthPct
-  const currentCenterPct = pillCenterPct ?? restingCenterPct
-  const clampedLeftPct = Math.max(
-    0,
-    Math.min(100 - slotWidthPct, currentCenterPct - slotWidthPct / 2),
-  )
+  useEffect(() => {
+    if (isDragging || trackWidth <= 0) return
+    const targetX = visualTargetIndex * (trackWidth / count)
+    const dist = Math.abs(visualTargetIndex - prevIndexRef.current)
+    prevIndexRef.current = visualTargetIndex
 
-  const hoveredIndex = isDragging
-    ? Math.min(
-        count - 1,
-        Math.max(0, Math.floor((currentCenterPct / 100) * count)),
-      )
-    : activeRouteIndex
+    pillX.set(targetX)
 
-  const getPctFromClientX = (clientX: number) => {
-    const track = trackRef.current
-    if (!track) return restingCenterPct
-    const rect = track.getBoundingClientRect()
-    return ((clientX - rect.left) / rect.width) * 100
+    if (dist > 0) {
+      const boost = Math.min(0.14, 0.06 + dist * 0.03)
+      pillScaleX.set(1 + boost)
+      pillScaleY.set(1 - boost * 0.45)
+      const timer = setTimeout(() => {
+        pillScaleX.set(1)
+        pillScaleY.set(1)
+      }, 170)
+      return () => clearTimeout(timer)
+    }
+  }, [
+    visualTargetIndex,
+    trackWidth,
+    count,
+    isDragging,
+    pillX,
+    pillScaleX,
+    pillScaleY,
+  ])
+
+  const handleTabClick = (idx: number) => {
+    if (isDragging) return
+    const target = navItems[idx]
+    if (!target || target.to === pathname) return
+
+    setPendingIndex(idx)
+    setHoveredIndex(idx)
+
+    if (target.to === '/chat') {
+      setTimeout(() => {
+        void navigate({ to: target.to })
+      }, 190)
+    } else {
+      void navigate({ to: target.to })
+    }
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rawPct = getPctFromClientX(e.clientX)
+    const track = trackRef.current
+    if (!track) return
+    const rect = track.getBoundingClientRect()
+    const relX = e.clientX - rect.left
     const tappedIdx = Math.min(
       count - 1,
-      Math.max(0, Math.floor((rawPct / 100) * count)),
+      Math.max(0, Math.floor((relX / rect.width) * count)),
     )
-    if (tappedIdx !== activeRouteIndex) return
+    if (tappedIdx !== visualTargetIndex) return
 
-    const activeCenter = (activeRouteIndex + 0.5) * slotWidthPct
     pointerStartRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
-      offsetPct: rawPct - activeCenter,
+      startPillX: pillX.get(),
     }
     lastPointerRef.current = { x: e.clientX, time: performance.now() }
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const start = pointerStartRef.current
-    if (!start) return
+    if (!start || trackWidth <= 0) return
 
+    const dx = e.clientX - start.startX
     if (!isDragging) {
-      if (Math.abs(e.clientX - start.startX) < 6) return
+      if (Math.abs(dx) < 6) return
       e.currentTarget.setPointerCapture(start.pointerId)
       setIsDragging(true)
+      pillScaleX.set(1.11)
+      pillScaleY.set(1.11)
+    }
+
+    const maxLeft = trackWidth - pillWidthPx
+    const nextX = Math.max(0, Math.min(maxLeft, start.startPillX + dx))
+    pillX.jump(nextX)
+
+    const centerPx = nextX + pillWidthPx / 2
+    const nextIdx = Math.min(
+      count - 1,
+      Math.max(0, Math.floor((centerPx / trackWidth) * count)),
+    )
+    if (nextIdx !== hoveredIndex) {
+      setHoveredIndex(nextIdx)
     }
 
     const now = performance.now()
-    const rawPct = getPctFromClientX(e.clientX) - start.offsetPct
-    const minCenter = slotWidthPct / 2
-    const maxCenter = 100 - slotWidthPct / 2
-    const clampedCenter = Math.max(minCenter, Math.min(maxCenter, rawPct))
-
     if (lastPointerRef.current) {
       const dt = Math.max(8, now - lastPointerRef.current.time)
       const vx = Math.abs(e.clientX - lastPointerRef.current.x) / dt
-      setVelocityStretch(Math.min(0.14, vx * 0.085))
+      const stretch = Math.min(0.14, vx * 0.08)
+      pillScaleX.set(1.11 + stretch)
+      pillScaleY.set(1.11 - stretch * 0.42)
     }
     lastPointerRef.current = { x: e.clientX, time: now }
-    setPillCenterPct(clampedCenter)
   }
 
   const finishDrag = () => {
@@ -220,32 +262,34 @@ export function DashboardBottomNav() {
 
     if (!isDragging) return
 
-    const targetIdx = hoveredIndex
-    previousRouteIndex = targetIdx
-    setAnimatedIndex(targetIdx)
+    const centerPx = pillX.get() + pillWidthPx / 2
+    const targetIdx = Math.min(
+      count - 1,
+      Math.max(0, Math.floor((centerPx / trackWidth) * count)),
+    )
+
     setIsDragging(false)
-    setPillCenterPct(null)
-    setVelocityStretch(0)
+    setPendingIndex(targetIdx)
+    setHoveredIndex(targetIdx)
+    prevIndexRef.current = targetIdx
+
+    pillX.set(targetIdx * pillWidthPx)
+    pillScaleX.set(1)
+    pillScaleY.set(1)
 
     const target = navItems[targetIdx]
     if (target && target.to !== pathname) {
-      void navigate({ to: target.to })
+      if (target.to === '/chat') {
+        setTimeout(() => {
+          void navigate({ to: target.to })
+        }, 180)
+      } else {
+        void navigate({ to: target.to })
+      }
     }
   }
 
-  const pillWidthPx = (trackWidth * slotWidthPct) / 100
-  const pillLeftPx = (trackWidth * clampedLeftPct) / 100
-
-  const scaleX = isDragging
-    ? 1.11 + velocityStretch
-    : isFlightStretching
-      ? 1.07
-      : 1
-  const scaleY = isDragging
-    ? 1.12 - velocityStretch * 0.4
-    : isFlightStretching
-      ? 0.95
-      : 1
+  const displayedSelectedIdx = isDragging ? hoveredIndex : visualTargetIndex
 
   return (
     <nav
@@ -311,18 +355,14 @@ export function DashboardBottomNav() {
         >
           {navItems.map((item, idx) => {
             const Icon = item.icon
-            const isSelected = hoveredIndex === idx
+            const isSelected = displayedSelectedIdx === idx
 
             return (
               <button
                 key={item.to}
                 type="button"
-                onClick={() => {
-                  if (!isDragging && item.to !== pathname) {
-                    void navigate({ to: item.to })
-                  }
-                }}
-                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-all duration-300 ${
+                onClick={() => handleTabClick(idx)}
+                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-colors duration-250 ${
                   isDragging && isSelected
                     ? 'opacity-0'
                     : isSelected
@@ -338,17 +378,15 @@ export function DashboardBottomNav() {
             )
           })}
 
-          <div
+          <motion.div
             style={{
-              width: `${slotWidthPct}%`,
-              left: `${clampedLeftPct}%`,
+              width: `${100 / count}%`,
+              x: pillX,
+              scaleX: pillScaleX,
+              scaleY: pillScaleY,
               zIndex: isDragging ? 30 : 5,
-              transition: isDragging
-                ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
-                : 'left 500ms cubic-bezier(0.22, 1.08, 0.32, 1), transform 420ms cubic-bezier(0.22, 1.15, 0.36, 1)',
-              transform: `scale(${scaleX}, ${scaleY})`,
             }}
-            className="pointer-events-none absolute inset-y-0 will-change-transform"
+            className="pointer-events-none absolute inset-y-0 left-0 will-change-transform"
           >
             <div
               style={{
@@ -380,30 +418,25 @@ export function DashboardBottomNav() {
               />
 
               {isDragging && trackWidth > 0 && (
-                <div
+                <motion.div
                   style={{
                     width: `${trackWidth}px`,
-                    transform: `translateX(${-pillLeftPx}px)`,
+                    x: innerCounterX,
                   }}
-                  className="pointer-events-none absolute inset-y-0 left-0 grid grid-cols-4 items-center"
+                  className="pointer-events-none absolute inset-y-0 left-0 grid grid-cols-4 items-center will-change-transform"
                 >
                   {navItems.map((item, idx) => {
                     const Icon = item.icon
-                    const itemCenterPx = ((idx + 0.5) / count) * trackWidth
-                    const lensCenterPx = pillLeftPx + pillWidthPx / 2
-                    const distNorm = Math.min(
-                      1,
-                      Math.abs(itemCenterPx - lensCenterPx) /
-                        (pillWidthPx * 0.75),
-                    )
-                    const mag = 1 + (1 - distNorm) * 0.16
+                    const isHovered = hoveredIndex === idx
 
                     return (
                       <div
                         key={`lens-${item.to}`}
-                        style={{ transform: `scale(${mag})` }}
-                        className={`flex flex-col items-center justify-center gap-0.5 py-2 ${
-                          hoveredIndex === idx
+                        style={{
+                          transform: isHovered ? 'scale(1.15)' : 'scale(1.03)',
+                        }}
+                        className={`flex flex-col items-center justify-center gap-0.5 py-2 transition-transform duration-150 ${
+                          isHovered
                             ? 'text-[#f6d773] drop-shadow-[0_0_10px_rgba(233,195,73,0.55)]'
                             : 'text-white'
                         }`}
@@ -415,10 +448,10 @@ export function DashboardBottomNav() {
                       </div>
                     )
                   })}
-                </div>
+                </motion.div>
               )}
             </div>
-          </div>
+          </motion.div>
         </div>
       </div>
     </nav>

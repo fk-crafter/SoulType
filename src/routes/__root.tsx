@@ -12,6 +12,7 @@ import { authClient } from '@/lib/auth-client'
 import { useUserStore } from '@/store/userStore'
 import { Toaster } from 'sonner'
 import { RegisterServiceWorker } from '@/components/RegisterServiceWorker'
+import { DashboardBottomNav } from '@/components/layout/DashboardBottomNav'
 
 import appCss from '../styles.css?url'
 
@@ -249,6 +250,9 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       </head>
       <body className="font-sans antialiased wrap-anywhere selection:bg-[#e9c349]/20 bg-[#001809] dark text-[#c9ebd0]">
         {children}
+        {['/dashboard', '/journal', '/profile', '/discover', '/subscription'].some(
+          (route) => pathname === route || pathname.startsWith(`${route}/`),
+        ) && <DashboardBottomNav />}
 
         <Toaster
           position="bottom-center"

@@ -27,7 +27,6 @@ import {
   getPolarPortalUrl,
 } from '@/lib/polar'
 import { toast } from 'sonner'
-import { DashboardBottomNav } from '@/components/layout/DashboardBottomNav'
 import { useTranslation } from 'react-i18next'
 
 type SubscriptionSearch = {
@@ -649,8 +648,6 @@ function SubscriptionPage() {
           </section>
         </div>
       </main>
-
-      <DashboardBottomNav />
     </div>
   )
 }
