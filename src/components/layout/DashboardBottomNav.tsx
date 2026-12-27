@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { animate, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
+import { animate, motion, useMotionValue, useSpring } from 'motion/react'
 import { MessageSquare, BookMarked, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -104,13 +104,11 @@ export function DashboardBottomNav() {
   const trackRef = useRef<HTMLDivElement>(null)
   const hasMeasuredRef = useRef(false)
   const prevIndexRef = useRef(activeRouteIndex)
-  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const xAnimRef = useRef<ReturnType<typeof animate> | null>(null)
 
   const [displacementUrl, setDisplacementUrl] = useState('')
   const [trackWidth, setTrackWidth] = useState(368)
   const [isDragging, setIsDragging] = useState(false)
-  const [isSettling, setIsSettling] = useState(false)
   const [hoveredIndex, setHoveredIndex] = useState(activeRouteIndex)
   const [pendingIndex, setPendingIndex] = useState<number | null>(null)
 
@@ -118,9 +116,8 @@ export function DashboardBottomNav() {
   const visualTargetIndex = pendingIndex ?? activeRouteIndex
 
   const pillX = useMotionValue(activeRouteIndex * pillWidthPx)
-  const pillScaleX = useSpring(1, { stiffness: 210, damping: 23, mass: 0.85 })
-  const pillScaleY = useSpring(1, { stiffness: 210, damping: 23, mass: 0.85 })
-  const innerCounterX = useTransform(pillX, (x) => -x)
+  const pillScaleX = useSpring(1, { stiffness: 240, damping: 24, mass: 0.8 })
+  const pillScaleY = useSpring(1, { stiffness: 240, damping: 24, mass: 0.8 })
 
   const pointerStartRef = useRef<{
     pointerId: number
@@ -136,7 +133,6 @@ export function DashboardBottomNav() {
   useEffect(() => {
     setDisplacementUrl(getConvexCapsuleMapUrl(200, 112))
     return () => {
-      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
       xAnimRef.current?.stop()
     }
   }, [])
@@ -167,7 +163,7 @@ export function DashboardBottomNav() {
   }, [pathname, activeRouteIndex, isDragging])
 
   useEffect(() => {
-    if (isDragging || isSettling || trackWidth <= 0) return
+    if (isDragging || trackWidth <= 0) return
     const targetX = visualTargetIndex * (trackWidth / count)
     const dist = Math.abs(visualTargetIndex - prevIndexRef.current)
     prevIndexRef.current = visualTargetIndex
@@ -181,13 +177,13 @@ export function DashboardBottomNav() {
     })
 
     if (dist > 0) {
-      const boost = Math.min(0.13, 0.05 + dist * 0.03)
+      const boost = Math.min(0.12, 0.05 + dist * 0.025)
       pillScaleX.set(1 + boost)
-      pillScaleY.set(1 - boost * 0.42)
+      pillScaleY.set(1 - boost * 0.38)
       const timer = setTimeout(() => {
         pillScaleX.set(1)
         pillScaleY.set(1)
-      }, 180)
+      }, 170)
       return () => clearTimeout(timer)
     }
   }, [
@@ -195,7 +191,6 @@ export function DashboardBottomNav() {
     trackWidth,
     count,
     isDragging,
-    isSettling,
     pillX,
     pillScaleX,
     pillScaleY,
@@ -230,7 +225,6 @@ export function DashboardBottomNav() {
     if (tappedIdx !== visualTargetIndex) return
 
     xAnimRef.current?.stop()
-    if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
 
     pointerStartRef.current = {
       pointerId: e.pointerId,
@@ -252,10 +246,9 @@ export function DashboardBottomNav() {
     if (!isDragging) {
       if (Math.abs(dx) < 6) return
       e.currentTarget.setPointerCapture(start.pointerId)
-      setIsSettling(false)
       setIsDragging(true)
-      pillScaleX.set(1.1)
-      pillScaleY.set(1.1)
+      pillScaleX.set(1.07)
+      pillScaleY.set(1.08)
     }
 
     const maxLeft = trackWidth - pillWidthPx
@@ -276,9 +269,9 @@ export function DashboardBottomNav() {
       const dt = Math.max(8, now - lastPointerRef.current.time)
       const signedVx = ((e.clientX - lastPointerRef.current.x) / dt) * 1000
       const absVx = Math.abs(signedVx) / 1000
-      const stretch = Math.min(0.13, absVx * 0.075)
-      pillScaleX.set(1.1 + stretch)
-      pillScaleY.set(1.1 - stretch * 0.4)
+      const stretch = Math.min(0.11, absVx * 0.065)
+      pillScaleX.set(1.07 + stretch)
+      pillScaleY.set(1.08 - stretch * 0.35)
       lastPointerRef.current = {
         x: e.clientX,
         time: now,
@@ -303,7 +296,6 @@ export function DashboardBottomNav() {
     const targetX = targetIdx * pillWidthPx
 
     setIsDragging(false)
-    setIsSettling(true)
     setPendingIndex(targetIdx)
     setHoveredIndex(targetIdx)
     prevIndexRef.current = targetIdx
@@ -311,26 +303,21 @@ export function DashboardBottomNav() {
     xAnimRef.current?.stop()
     xAnimRef.current = animate(pillX, targetX, {
       type: 'spring',
-      stiffness: 220,
-      damping: 25,
-      mass: 0.9,
-      velocity: Math.max(-900, Math.min(900, releaseVelocity * 0.65)),
+      stiffness: 230,
+      damping: 26,
+      mass: 0.88,
+      velocity: Math.max(-850, Math.min(850, releaseVelocity * 0.6)),
     })
 
     pillScaleX.set(1)
     pillScaleY.set(1)
-
-    if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
-    settleTimerRef.current = setTimeout(() => {
-      setIsSettling(false)
-    }, 360)
 
     const target = navItems[targetIdx]
     if (target && target.to !== pathname) {
       if (target.to === '/chat') {
         setTimeout(() => {
           void navigate({ to: target.to })
-        }, 220)
+        }, 210)
       } else {
         void navigate({ to: target.to })
       }
@@ -373,7 +360,7 @@ export function DashboardBottomNav() {
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="lensMap"
-                scale="20"
+                scale="18"
                 xChannelSelector="R"
                 yChannelSelector="G"
               />
@@ -401,55 +388,30 @@ export function DashboardBottomNav() {
           onPointerCancel={finishDrag}
           className="relative grid w-full touch-none select-none grid-cols-4 items-center"
         >
-          {navItems.map((item, idx) => {
-            const Icon = item.icon
-            const isSelected = displayedSelectedIdx === idx
-
-            return (
-              <button
-                key={item.to}
-                type="button"
-                onClick={() => handleTabClick(idx)}
-                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-[color,opacity] duration-300 ease-out ${
-                  isDragging && isSelected
-                    ? 'opacity-0'
-                    : isSelected
-                      ? 'opacity-100 text-[#e9c349]'
-                      : 'opacity-100 text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
-                }`}
-              >
-                <Icon className="h-[20px] w-[20px]" />
-                <span className="text-[10.5px] font-medium tracking-tight">
-                  {item.label}
-                </span>
-              </button>
-            )
-          })}
-
           <motion.div
             style={{
               width: `${100 / count}%`,
               x: pillX,
               scaleX: pillScaleX,
               scaleY: pillScaleY,
-              zIndex: isDragging || isSettling ? 30 : 5,
             }}
-            className="pointer-events-none absolute inset-y-0 left-0 will-change-transform"
+            className="pointer-events-none absolute inset-y-0 left-0 z-0 will-change-transform"
           >
             <div
               style={{
                 backdropFilter: displacementUrl
-                  ? `url(#${lensFilterId}) blur(${isDragging ? '2px' : '8px'}) saturate(200%) brightness(${isDragging ? '1.16' : '1.1'})`
-                  : `blur(${isDragging ? '4px' : '10px'}) saturate(190%) brightness(1.12)`,
-                WebkitBackdropFilter: `blur(${isDragging ? '3px' : '10px'}) saturate(200%) brightness(${isDragging ? '1.16' : '1.1'})`,
+                  ? `url(#${lensFilterId}) blur(10px) saturate(200%) brightness(1.14)`
+                  : 'blur(10px) saturate(190%) brightness(1.12)',
+                WebkitBackdropFilter:
+                  'blur(10px) saturate(200%) brightness(1.14)',
                 background: isDragging
-                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.04) 52%, rgba(233,195,73,0.08) 100%)'
-                  : 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.05) 100%)',
+                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 55%, rgba(233,195,73,0.09) 100%)'
+                  : 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.05) 100%)',
                 boxShadow: isDragging
-                  ? '0 14px 30px -4px rgba(0, 0, 0, 0.55), 0 0 20px rgba(255, 255, 255, 0.08), inset 0 1.5px 2px rgba(255, 255, 255, 0.65), inset 0 -1.5px 3px rgba(255, 255, 255, 0.22)'
-                  : '0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.38), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12)',
+                  ? '0 12px 26px -4px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 255, 255, 0.08), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(255, 255, 255, 0.18)'
+                  : '0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.4), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12)',
               }}
-              className="relative h-full w-full overflow-hidden rounded-full transition-all duration-350 ease-out"
+              className="relative h-full w-full overflow-hidden rounded-full transition-[background,box-shadow] duration-300 ease-out"
             >
               <div
                 style={{
@@ -462,46 +424,41 @@ export function DashboardBottomNav() {
                   WebkitMaskComposite: 'xor',
                   maskComposite: 'exclude',
                 }}
-                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-350 ease-out"
+                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-300 ease-out"
               />
-
-              {trackWidth > 0 && (
-                <motion.div
-                  style={{
-                    width: `${trackWidth}px`,
-                    x: innerCounterX,
-                  }}
-                  className={`pointer-events-none absolute inset-y-0 left-0 grid grid-cols-4 items-center transition-opacity duration-300 ease-out will-change-transform ${
-                    isDragging ? 'opacity-100' : 'opacity-0'
-                  }`}
-                >
-                  {navItems.map((item, idx) => {
-                    const Icon = item.icon
-                    const isHovered = hoveredIndex === idx
-
-                    return (
-                      <div
-                        key={`lens-${item.to}`}
-                        style={{
-                          transform: isHovered ? 'scale(1.13)' : 'scale(1.02)',
-                        }}
-                        className={`flex flex-col items-center justify-center gap-0.5 py-2 transition-transform duration-200 ease-out ${
-                          isHovered
-                            ? 'text-[#f6d773] drop-shadow-[0_0_10px_rgba(233,195,73,0.55)]'
-                            : 'text-white'
-                        }`}
-                      >
-                        <Icon className="h-[20px] w-[20px]" />
-                        <span className="text-[10.5px] font-semibold tracking-tight">
-                          {item.label}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </motion.div>
-              )}
             </div>
           </motion.div>
+
+          {navItems.map((item, idx) => {
+            const Icon = item.icon
+            const isSelected = displayedSelectedIdx === idx
+
+            return (
+              <button
+                key={item.to}
+                type="button"
+                onClick={() => handleTabClick(idx)}
+                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-[color,transform] duration-250 ease-out ${
+                  isSelected
+                    ? isDragging
+                      ? 'scale-110 text-[#f6d773]'
+                      : 'scale-103 text-[#e9c349]'
+                    : 'scale-100 text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
+                }`}
+              >
+                <Icon
+                  className={`h-[20px] w-[20px] transition-all duration-250 ${
+                    isSelected
+                      ? 'drop-shadow-[0_0_8px_rgba(233,195,73,0.45)]'
+                      : ''
+                  }`}
+                />
+                <span className="text-[10.5px] font-medium tracking-tight">
+                  {item.label}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
     </nav>
