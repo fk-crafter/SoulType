@@ -20,6 +20,7 @@ import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
 import { getDailyPrompt, getTemperamentFromType } from '@/lib/journalPrompts'
 import { SoulLoader } from '@/components/ui/soul-loader'
+import { DashboardBottomNav } from '@/components/layout/DashboardBottomNav'
 
 export const Route = createFileRoute('/journal')({
   component: JournalPage,
@@ -334,6 +335,8 @@ function JournalPage() {
           </div>
         </div>
       </main>
+
+      <DashboardBottomNav />
     </div>
   )
 }

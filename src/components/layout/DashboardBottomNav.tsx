@@ -50,7 +50,10 @@ export function DashboardBottomNav() {
   const slotWidthPct = 100 / count
   const pillLeftPct =
     dragPercent !== null
-      ? Math.max(0, Math.min(100 - slotWidthPct, dragPercent - slotWidthPct / 2))
+      ? Math.max(
+          0,
+          Math.min(100 - slotWidthPct, dragPercent - slotWidthPct / 2),
+        )
       : displayIndex * slotWidthPct
 
   const getPositionFromClientX = (clientX: number) => {
@@ -59,13 +62,17 @@ export function DashboardBottomNav() {
     const rect = track.getBoundingClientRect()
     const rawPct = ((clientX - rect.left) / rect.width) * 100
     const clampedPct = Math.max(0, Math.min(100, rawPct))
-    const idx = Math.min(count - 1, Math.max(0, Math.floor((clampedPct / 100) * count)))
+    const idx = Math.min(
+      count - 1,
+      Math.max(0, Math.floor((clampedPct / 100) * count)),
+    )
     return { pct: clampedPct, idx }
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId)
     const { pct, idx } = getPositionFromClientX(e.clientX)
+    if (idx !== activeRouteIndex) return
+    e.currentTarget.setPointerCapture(e.pointerId)
     setIsDragging(true)
     setDragPercent(pct)
     setDragIndex(idx)
@@ -96,15 +103,49 @@ export function DashboardBottomNav() {
       style={{
         paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
       }}
-      className="fixed bottom-0 left-0 right-0 z-40 mx-auto flex w-full items-center justify-center border-t border-white/10 bg-[#081d11]/85 px-3 pt-2 shadow-[0_-8px_32px_rgba(0,0,0,0.45)] backdrop-blur-2xl md:bottom-7 md:max-w-md md:rounded-[2rem] md:border md:border-white/15 md:px-2.5 md:py-2"
+      className="fixed bottom-0 left-0 right-0 z-40 mx-auto flex w-full items-center justify-center px-4 pt-2 md:bottom-6 md:max-w-[420px] md:px-0 md:pb-0"
     >
+      <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">
+        <defs>
+          <filter
+            id="liquid-glass-refract"
+            x="-10%"
+            y="-10%"
+            width="120%"
+            height="120%"
+          >
+            <feTurbulence
+              type="fractalNoise"
+              baseFrequency="0.012 0.025"
+              numOctaves="2"
+              seed="4"
+              result="noise"
+            />
+            <feGaussianBlur in="noise" stdDeviation="1.5" result="softNoise" />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="softNoise"
+              scale="6"
+              xChannelSelector="R"
+              yChannelSelector="G"
+            />
+          </filter>
+        </defs>
+      </svg>
+
       <div
         ref={trackRef}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="relative grid w-full touch-none select-none grid-cols-4 items-center"
+        style={{
+          backdropFilter: 'blur(28px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(28px) saturate(180%)',
+          boxShadow:
+            'inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(255,255,255,0.06), 0 16px 40px rgba(0,0,0,0.55)',
+        }}
+        className="relative grid w-full touch-none select-none grid-cols-4 items-center rounded-[2rem] border border-white/15 bg-[#061a0e]/65 p-1.5"
       >
         <div
           style={{
@@ -112,14 +153,24 @@ export function DashboardBottomNav() {
             left: `${pillLeftPct}%`,
             transition: isDragging
               ? 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'left 380ms cubic-bezier(0.22, 1.15, 0.36, 1), transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
-            transform: isDragging ? 'scale(1.06, 0.94)' : 'scale(1, 1)',
+              : 'left 420ms cubic-bezier(0.22, 1.18, 0.36, 1), transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+            transform: isDragging ? 'scale(1.09, 0.93)' : 'scale(1, 1)',
           }}
-          className="pointer-events-none absolute inset-y-0.5 z-0 px-1"
+          className="pointer-events-none absolute inset-y-1.5 z-0 px-1"
         >
-          <div className="relative h-full w-full overflow-hidden rounded-2xl border border-white/25 bg-linear-to-b from-white/[0.2] via-[#c9ebd0]/[0.09] to-white/[0.04] shadow-[inset_0_1px_1px_rgba(255,255,255,0.45),inset_0_-1px_2px_rgba(0,0,0,0.25),0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-xl">
-            <div className="absolute inset-x-2 top-0.5 h-[42%] rounded-full bg-linear-to-b from-white/30 to-transparent blur-[1px]" />
-          </div>
+          <div
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.09) 100%)',
+              backdropFilter: 'blur(20px) saturate(200%) brightness(1.18)',
+              WebkitBackdropFilter:
+                'blur(20px) saturate(200%) brightness(1.18)',
+              boxShadow:
+                'inset 0 1px 0.5px rgba(255,255,255,0.6), inset 0 -1px 1px rgba(255,255,255,0.14), inset 1px 0 0.5px rgba(255,255,255,0.25), inset -1px 0 0.5px rgba(255,255,255,0.15), 0 8px 24px rgba(0,0,0,0.35)',
+              filter: 'url(#liquid-glass-refract)',
+            }}
+            className="h-full w-full rounded-[1.5rem]"
+          />
         </div>
 
         {navItems.map((item, idx) => {
@@ -131,15 +182,17 @@ export function DashboardBottomNav() {
               key={item.to}
               type="button"
               onClick={() => void navigate({ to: item.to })}
-              className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl py-2 transition-colors duration-200 ${
+              className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[1.5rem] py-2 transition-colors duration-200 ${
                 isActive
                   ? 'text-[#e9c349]'
-                  : 'text-[#c9ebd0]/65 hover:text-[#c9ebd0]'
+                  : 'text-[#c9ebd0]/70 hover:text-[#c9ebd0]'
               }`}
             >
               <Icon
                 className={`h-5 w-5 transition-transform duration-200 ${
-                  isActive ? 'scale-105 drop-shadow-[0_0_8px_rgba(233,195,73,0.45)]' : ''
+                  isActive
+                    ? 'scale-105 drop-shadow-[0_0_8px_rgba(233,195,73,0.45)]'
+                    : ''
                 }`}
               />
               <span className="text-[11px] font-medium md:text-xs">
