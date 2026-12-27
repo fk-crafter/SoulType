@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { motion, useSpring, useTransform } from 'motion/react'
+import { animate, motion, useMotionValue, useSpring, useTransform } from 'motion/react'
 import { MessageSquare, BookMarked, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -95,28 +95,31 @@ export function DashboardBottomNav() {
     (item) => pathname === item.to || pathname.startsWith(`${item.to}/`),
   )
   const activeRouteIndex =
-    matchedIndex !== -1 ? matchedIndex : pathname === '/discover' || pathname === '/subscription' ? 3 : 0
+    matchedIndex !== -1
+      ? matchedIndex
+      : pathname === '/discover' || pathname === '/subscription'
+        ? 3
+        : 0
 
   const trackRef = useRef<HTMLDivElement>(null)
   const hasMeasuredRef = useRef(false)
   const prevIndexRef = useRef(activeRouteIndex)
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const xAnimRef = useRef<ReturnType<typeof animate> | null>(null)
 
   const [displacementUrl, setDisplacementUrl] = useState('')
   const [trackWidth, setTrackWidth] = useState(368)
   const [isDragging, setIsDragging] = useState(false)
+  const [isSettling, setIsSettling] = useState(false)
   const [hoveredIndex, setHoveredIndex] = useState(activeRouteIndex)
   const [pendingIndex, setPendingIndex] = useState<number | null>(null)
 
   const pillWidthPx = trackWidth / count
   const visualTargetIndex = pendingIndex ?? activeRouteIndex
 
-  const pillX = useSpring(activeRouteIndex * pillWidthPx, {
-    stiffness: 310,
-    damping: 29,
-    mass: 0.85,
-  })
-  const pillScaleX = useSpring(1, { stiffness: 340, damping: 22, mass: 0.7 })
-  const pillScaleY = useSpring(1, { stiffness: 340, damping: 22, mass: 0.7 })
+  const pillX = useMotionValue(activeRouteIndex * pillWidthPx)
+  const pillScaleX = useSpring(1, { stiffness: 210, damping: 23, mass: 0.85 })
+  const pillScaleY = useSpring(1, { stiffness: 210, damping: 23, mass: 0.85 })
   const innerCounterX = useTransform(pillX, (x) => -x)
 
   const pointerStartRef = useRef<{
@@ -124,10 +127,18 @@ export function DashboardBottomNav() {
     startX: number
     startPillX: number
   } | null>(null)
-  const lastPointerRef = useRef<{ x: number; time: number } | null>(null)
+  const lastPointerRef = useRef<{
+    x: number
+    time: number
+    velocityPxPerSec: number
+  } | null>(null)
 
   useEffect(() => {
     setDisplacementUrl(getConvexCapsuleMapUrl(200, 112))
+    return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
+      xAnimRef.current?.stop()
+    }
   }, [])
 
   useEffect(() => {
@@ -139,7 +150,7 @@ export function DashboardBottomNav() {
       setTrackWidth(w)
       if (!hasMeasuredRef.current) {
         hasMeasuredRef.current = true
-        pillX.jump((w / count) * visualTargetIndex)
+        pillX.set((w / count) * visualTargetIndex)
       }
     }
     update()
@@ -156,21 +167,27 @@ export function DashboardBottomNav() {
   }, [pathname, activeRouteIndex, isDragging])
 
   useEffect(() => {
-    if (isDragging || trackWidth <= 0) return
+    if (isDragging || isSettling || trackWidth <= 0) return
     const targetX = visualTargetIndex * (trackWidth / count)
     const dist = Math.abs(visualTargetIndex - prevIndexRef.current)
     prevIndexRef.current = visualTargetIndex
 
-    pillX.set(targetX)
+    xAnimRef.current?.stop()
+    xAnimRef.current = animate(pillX, targetX, {
+      type: 'spring',
+      stiffness: 250,
+      damping: 26,
+      mass: 0.9,
+    })
 
     if (dist > 0) {
-      const boost = Math.min(0.14, 0.06 + dist * 0.03)
+      const boost = Math.min(0.13, 0.05 + dist * 0.03)
       pillScaleX.set(1 + boost)
-      pillScaleY.set(1 - boost * 0.45)
+      pillScaleY.set(1 - boost * 0.42)
       const timer = setTimeout(() => {
         pillScaleX.set(1)
         pillScaleY.set(1)
-      }, 170)
+      }, 180)
       return () => clearTimeout(timer)
     }
   }, [
@@ -178,6 +195,7 @@ export function DashboardBottomNav() {
     trackWidth,
     count,
     isDragging,
+    isSettling,
     pillX,
     pillScaleX,
     pillScaleY,
@@ -194,7 +212,7 @@ export function DashboardBottomNav() {
     if (target.to === '/chat') {
       setTimeout(() => {
         void navigate({ to: target.to })
-      }, 190)
+      }, 210)
     } else {
       void navigate({ to: target.to })
     }
@@ -211,12 +229,19 @@ export function DashboardBottomNav() {
     )
     if (tappedIdx !== visualTargetIndex) return
 
+    xAnimRef.current?.stop()
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
+
     pointerStartRef.current = {
       pointerId: e.pointerId,
       startX: e.clientX,
       startPillX: pillX.get(),
     }
-    lastPointerRef.current = { x: e.clientX, time: performance.now() }
+    lastPointerRef.current = {
+      x: e.clientX,
+      time: performance.now(),
+      velocityPxPerSec: 0,
+    }
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -227,14 +252,15 @@ export function DashboardBottomNav() {
     if (!isDragging) {
       if (Math.abs(dx) < 6) return
       e.currentTarget.setPointerCapture(start.pointerId)
+      setIsSettling(false)
       setIsDragging(true)
-      pillScaleX.set(1.11)
-      pillScaleY.set(1.11)
+      pillScaleX.set(1.1)
+      pillScaleY.set(1.1)
     }
 
     const maxLeft = trackWidth - pillWidthPx
     const nextX = Math.max(0, Math.min(maxLeft, start.startPillX + dx))
-    pillX.jump(nextX)
+    pillX.set(nextX)
 
     const centerPx = nextX + pillWidthPx / 2
     const nextIdx = Math.min(
@@ -248,41 +274,63 @@ export function DashboardBottomNav() {
     const now = performance.now()
     if (lastPointerRef.current) {
       const dt = Math.max(8, now - lastPointerRef.current.time)
-      const vx = Math.abs(e.clientX - lastPointerRef.current.x) / dt
-      const stretch = Math.min(0.14, vx * 0.08)
-      pillScaleX.set(1.11 + stretch)
-      pillScaleY.set(1.11 - stretch * 0.42)
+      const signedVx = ((e.clientX - lastPointerRef.current.x) / dt) * 1000
+      const absVx = Math.abs(signedVx) / 1000
+      const stretch = Math.min(0.13, absVx * 0.075)
+      pillScaleX.set(1.1 + stretch)
+      pillScaleY.set(1.1 - stretch * 0.4)
+      lastPointerRef.current = {
+        x: e.clientX,
+        time: now,
+        velocityPxPerSec: signedVx,
+      }
     }
-    lastPointerRef.current = { x: e.clientX, time: now }
   }
 
   const finishDrag = () => {
+    const releaseVelocity = lastPointerRef.current?.velocityPxPerSec ?? 0
     pointerStartRef.current = null
     lastPointerRef.current = null
 
     if (!isDragging) return
 
-    const centerPx = pillX.get() + pillWidthPx / 2
+    const projectedCenter =
+      pillX.get() + pillWidthPx / 2 + releaseVelocity * 0.045
     const targetIdx = Math.min(
       count - 1,
-      Math.max(0, Math.floor((centerPx / trackWidth) * count)),
+      Math.max(0, Math.floor((projectedCenter / trackWidth) * count)),
     )
+    const targetX = targetIdx * pillWidthPx
 
     setIsDragging(false)
+    setIsSettling(true)
     setPendingIndex(targetIdx)
     setHoveredIndex(targetIdx)
     prevIndexRef.current = targetIdx
 
-    pillX.set(targetIdx * pillWidthPx)
+    xAnimRef.current?.stop()
+    xAnimRef.current = animate(pillX, targetX, {
+      type: 'spring',
+      stiffness: 220,
+      damping: 25,
+      mass: 0.9,
+      velocity: Math.max(-900, Math.min(900, releaseVelocity * 0.65)),
+    })
+
     pillScaleX.set(1)
     pillScaleY.set(1)
+
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current)
+    settleTimerRef.current = setTimeout(() => {
+      setIsSettling(false)
+    }, 360)
 
     const target = navItems[targetIdx]
     if (target && target.to !== pathname) {
       if (target.to === '/chat') {
         setTimeout(() => {
           void navigate({ to: target.to })
-        }, 180)
+        }, 220)
       } else {
         void navigate({ to: target.to })
       }
@@ -325,7 +373,7 @@ export function DashboardBottomNav() {
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="lensMap"
-                scale={isDragging ? 26 : 14}
+                scale="20"
                 xChannelSelector="R"
                 yChannelSelector="G"
               />
@@ -362,12 +410,12 @@ export function DashboardBottomNav() {
                 key={item.to}
                 type="button"
                 onClick={() => handleTabClick(idx)}
-                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-colors duration-250 ${
+                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-[color,opacity] duration-300 ease-out ${
                   isDragging && isSelected
                     ? 'opacity-0'
                     : isSelected
-                      ? 'text-[#e9c349]'
-                      : 'text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
+                      ? 'opacity-100 text-[#e9c349]'
+                      : 'opacity-100 text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
                 }`}
               >
                 <Icon className="h-[20px] w-[20px]" />
@@ -384,46 +432,48 @@ export function DashboardBottomNav() {
               x: pillX,
               scaleX: pillScaleX,
               scaleY: pillScaleY,
-              zIndex: isDragging ? 30 : 5,
+              zIndex: isDragging || isSettling ? 30 : 5,
             }}
             className="pointer-events-none absolute inset-y-0 left-0 will-change-transform"
           >
             <div
               style={{
                 backdropFilter: displacementUrl
-                  ? `url(#${lensFilterId}) blur(${isDragging ? '1.5px' : '8px'}) saturate(200%) brightness(${isDragging ? '1.18' : '1.1'})`
-                  : `blur(${isDragging ? '4px' : '12px'}) saturate(190%) brightness(1.12)`,
-                WebkitBackdropFilter: `blur(${isDragging ? '3px' : '12px'}) saturate(200%) brightness(${isDragging ? '1.18' : '1.1'})`,
+                  ? `url(#${lensFilterId}) blur(${isDragging ? '2px' : '8px'}) saturate(200%) brightness(${isDragging ? '1.16' : '1.1'})`
+                  : `blur(${isDragging ? '4px' : '10px'}) saturate(190%) brightness(1.12)`,
+                WebkitBackdropFilter: `blur(${isDragging ? '3px' : '10px'}) saturate(200%) brightness(${isDragging ? '1.16' : '1.1'})`,
                 background: isDragging
-                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 52%, rgba(233,195,73,0.08) 100%)'
+                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.04) 52%, rgba(233,195,73,0.08) 100%)'
                   : 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.05) 100%)',
                 boxShadow: isDragging
                   ? '0 14px 30px -4px rgba(0, 0, 0, 0.55), 0 0 20px rgba(255, 255, 255, 0.08), inset 0 1.5px 2px rgba(255, 255, 255, 0.65), inset 0 -1.5px 3px rgba(255, 255, 255, 0.22)'
                   : '0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.38), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12)',
               }}
-              className="relative h-full w-full overflow-hidden rounded-full transition-[background,box-shadow] duration-300"
+              className="relative h-full w-full overflow-hidden rounded-full transition-all duration-350 ease-out"
             >
               <div
                 style={{
                   padding: '1px',
                   background: isDragging
-                    ? 'linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.1) 38%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.55) 100%)'
+                    ? 'linear-gradient(135deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.1) 38%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.52) 100%)'
                     : 'linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.06) 42%, rgba(255,255,255,0.04) 65%, rgba(255,255,255,0.24) 100%)',
                   WebkitMask:
                     'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
                   WebkitMaskComposite: 'xor',
                   maskComposite: 'exclude',
                 }}
-                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-300"
+                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-350 ease-out"
               />
 
-              {isDragging && trackWidth > 0 && (
+              {trackWidth > 0 && (
                 <motion.div
                   style={{
                     width: `${trackWidth}px`,
                     x: innerCounterX,
                   }}
-                  className="pointer-events-none absolute inset-y-0 left-0 grid grid-cols-4 items-center will-change-transform"
+                  className={`pointer-events-none absolute inset-y-0 left-0 grid grid-cols-4 items-center transition-opacity duration-300 ease-out will-change-transform ${
+                    isDragging ? 'opacity-100' : 'opacity-0'
+                  }`}
                 >
                   {navItems.map((item, idx) => {
                     const Icon = item.icon
@@ -433,9 +483,9 @@ export function DashboardBottomNav() {
                       <div
                         key={`lens-${item.to}`}
                         style={{
-                          transform: isHovered ? 'scale(1.15)' : 'scale(1.03)',
+                          transform: isHovered ? 'scale(1.13)' : 'scale(1.02)',
                         }}
-                        className={`flex flex-col items-center justify-center gap-0.5 py-2 transition-transform duration-150 ${
+                        className={`flex flex-col items-center justify-center gap-0.5 py-2 transition-transform duration-200 ease-out ${
                           isHovered
                             ? 'text-[#f6d773] drop-shadow-[0_0_10px_rgba(233,195,73,0.55)]'
                             : 'text-white'
