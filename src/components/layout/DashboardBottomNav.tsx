@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { MessageSquare, BookMarked, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -9,7 +9,7 @@ function LotusIcon({ className }: { className?: string }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.9"
+      strokeWidth="1.85"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -22,14 +22,71 @@ function LotusIcon({ className }: { className?: string }) {
   )
 }
 
+function createConvexCapsuleMapUrl(width = 180, height = 104): string {
+  if (typeof document === 'undefined') return ''
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return ''
+
+  const img = ctx.createImageData(width, height)
+  const data = img.data
+  const radius = height / 2
+  const halfW = width / 2
+  const halfH = height / 2
+  const innerHalfW = Math.max(0, halfW - radius)
+  const bezel = radius * 0.72
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const px = x - halfW
+      const py = y - halfH
+      const qx = Math.max(0, Math.abs(px) - innerHalfW)
+      const qy = Math.abs(py)
+      const distFromSpine = Math.hypot(qx, qy)
+      const distFromEdge = radius - distFromSpine
+
+      let r = 128
+      let g = 128
+
+      if (distFromEdge > 0 && distFromEdge < bezel && distFromSpine > 0.001) {
+        const t = 1 - distFromEdge / bezel
+        const profile = Math.pow(t, 1.85)
+        const dirX = (px >= 0 ? 1 : -1) * (qx / distFromSpine)
+        const dirY = (py >= 0 ? 1 : -1) * (qy / distFromSpine)
+        r = Math.round(128 - dirX * profile * 127)
+        g = Math.round(128 - dirY * profile * 127)
+      }
+
+      const idx = (y * width + x) * 4
+      data[idx] = Math.max(0, Math.min(255, r))
+      data[idx + 1] = Math.max(0, Math.min(255, g))
+      data[idx + 2] = 128
+      data[idx + 3] = 255
+    }
+  }
+
+  ctx.putImageData(img, 0, 0)
+  return canvas.toDataURL('image/png')
+}
+
 export function DashboardBottomNav() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const rawFilterId = useId().replace(/:/g, '')
+  const lensFilterId = `ios-liquid-lens-${rawFilterId}`
+
   const trackRef = useRef<HTMLDivElement>(null)
+  const [displacementUrl, setDisplacementUrl] = useState('')
+  const [trackWidth, setTrackWidth] = useState(360)
   const [isDragging, setIsDragging] = useState(false)
-  const [dragIndex, setDragIndex] = useState<number | null>(null)
-  const [dragPercent, setDragPercent] = useState<number | null>(null)
+  const [pillCenterPct, setPillCenterPct] = useState<number | null>(null)
+  const [velocityStretch, setVelocityStretch] = useState(0)
+
+  const lastPointerRef = useRef<{ x: number; time: number } | null>(null)
+  const dragOffsetPctRef = useRef(0)
 
   const navItems = [
     { to: '/dashboard', label: t('bottomNav.sanctuary'), icon: LotusIcon },
@@ -38,6 +95,9 @@ export function DashboardBottomNav() {
     { to: '/profile', label: t('bottomNav.profile'), icon: User },
   ] as const
 
+  const count = navItems.length
+  const slotWidthPct = 100 / count
+
   const activeRouteIndex = Math.max(
     0,
     navItems.findIndex(
@@ -45,57 +105,91 @@ export function DashboardBottomNav() {
     ),
   )
 
-  const displayIndex = dragIndex ?? activeRouteIndex
-  const count = navItems.length
-  const slotWidthPct = 100 / count
-  const pillLeftPct =
-    dragPercent !== null
-      ? Math.max(
-          0,
-          Math.min(100 - slotWidthPct, dragPercent - slotWidthPct / 2),
-        )
-      : displayIndex * slotWidthPct
+  useEffect(() => {
+    setDisplacementUrl(createConvexCapsuleMapUrl(200, 112))
+  }, [])
 
-  const getPositionFromClientX = (clientX: number) => {
+  useEffect(() => {
+    const el = trackRef.current
+    if (!el) return
+    const update = () => setTrackWidth(el.getBoundingClientRect().width)
+    update()
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  const restingCenterPct = (activeRouteIndex + 0.5) * slotWidthPct
+  const currentCenterPct = pillCenterPct ?? restingCenterPct
+  const clampedLeftPct = Math.max(
+    0,
+    Math.min(100 - slotWidthPct, currentCenterPct - slotWidthPct / 2),
+  )
+
+  const hoveredIndex = Math.min(
+    count - 1,
+    Math.max(0, Math.floor((currentCenterPct / 100) * count)),
+  )
+
+  const getPctFromClientX = (clientX: number) => {
     const track = trackRef.current
-    if (!track) return { pct: 0, idx: activeRouteIndex }
+    if (!track) return restingCenterPct
     const rect = track.getBoundingClientRect()
-    const rawPct = ((clientX - rect.left) / rect.width) * 100
-    const clampedPct = Math.max(0, Math.min(100, rawPct))
-    const idx = Math.min(
-      count - 1,
-      Math.max(0, Math.floor((clampedPct / 100) * count)),
-    )
-    return { pct: clampedPct, idx }
+    return ((clientX - rect.left) / rect.width) * 100
   }
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const { pct, idx } = getPositionFromClientX(e.clientX)
-    if (idx !== activeRouteIndex) return
+    const rawPct = getPctFromClientX(e.clientX)
+    const tappedIdx = Math.min(
+      count - 1,
+      Math.max(0, Math.floor((rawPct / 100) * count)),
+    )
+    if (tappedIdx !== activeRouteIndex) return
+
     e.currentTarget.setPointerCapture(e.pointerId)
+    dragOffsetPctRef.current = rawPct - restingCenterPct
+    lastPointerRef.current = { x: e.clientX, time: performance.now() }
     setIsDragging(true)
-    setDragPercent(pct)
-    setDragIndex(idx)
+    setPillCenterPct(restingCenterPct)
+    setVelocityStretch(0)
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging) return
-    const { pct, idx } = getPositionFromClientX(e.clientX)
-    setDragPercent(pct)
-    setDragIndex(idx)
+    const now = performance.now()
+    const rawPct = getPctFromClientX(e.clientX) - dragOffsetPctRef.current
+    const minCenter = slotWidthPct / 2
+    const maxCenter = 100 - slotWidthPct / 2
+    const clampedCenter = Math.max(minCenter, Math.min(maxCenter, rawPct))
+
+    if (lastPointerRef.current) {
+      const dt = Math.max(8, now - lastPointerRef.current.time)
+      const vx = Math.abs(e.clientX - lastPointerRef.current.x) / dt
+      setVelocityStretch(Math.min(0.14, vx * 0.085))
+    }
+    lastPointerRef.current = { x: e.clientX, time: now }
+    setPillCenterPct(clampedCenter)
   }
 
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+  const finishDrag = () => {
     if (!isDragging) return
-    const { idx } = getPositionFromClientX(e.clientX)
+    const targetIdx = hoveredIndex
     setIsDragging(false)
-    setDragPercent(null)
-    setDragIndex(null)
-    const target = navItems[idx]
+    setPillCenterPct(null)
+    setVelocityStretch(0)
+    lastPointerRef.current = null
+
+    const target = navItems[targetIdx]
     if (target && target.to !== pathname) {
       void navigate({ to: target.to })
     }
   }
+
+  const pillWidthPx = (trackWidth * slotWidthPct) / 100
+  const pillLeftPx = (trackWidth * clampedLeftPct) / 100
+
+  const scaleX = isDragging ? 1.12 + velocityStretch : 1
+  const scaleY = isDragging ? 1.14 - velocityStretch * 0.45 : 1
 
   return (
     <nav
@@ -103,104 +197,173 @@ export function DashboardBottomNav() {
       style={{
         paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom, 0px))',
       }}
-      className="fixed bottom-0 left-0 right-0 z-40 mx-auto flex w-full items-center justify-center px-4 pt-2 md:bottom-6 md:max-w-[420px] md:px-0 md:pb-0"
+      className="fixed bottom-0 left-0 right-0 z-40 mx-auto flex w-full max-w-[400px] items-center justify-center px-4 pt-2 md:bottom-6 md:px-0 md:pb-0"
     >
-      <svg className="pointer-events-none absolute h-0 w-0" aria-hidden="true">
-        <defs>
-          <filter
-            id="liquid-glass-refract"
-            x="-10%"
-            y="-10%"
-            width="120%"
-            height="120%"
-          >
-            <feTurbulence
-              type="fractalNoise"
-              baseFrequency="0.012 0.025"
-              numOctaves="2"
-              seed="4"
-              result="noise"
-            />
-            <feGaussianBlur in="noise" stdDeviation="1.5" result="softNoise" />
-            <feDisplacementMap
-              in="SourceGraphic"
-              in2="softNoise"
-              scale="6"
-              xChannelSelector="R"
-              yChannelSelector="G"
-            />
-          </filter>
-        </defs>
-      </svg>
+      {displacementUrl && (
+        <svg
+          className="pointer-events-none absolute h-0 w-0"
+          aria-hidden="true"
+        >
+          <defs>
+            <filter
+              id={lensFilterId}
+              x="0%"
+              y="0%"
+              width="100%"
+              height="100%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feImage
+                href={displacementUrl}
+                x="0"
+                y="0"
+                width="100%"
+                height="100%"
+                preserveAspectRatio="none"
+                result="lensMap"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="lensMap"
+                scale={isDragging ? 26 : 14}
+                xChannelSelector="R"
+                yChannelSelector="G"
+              />
+            </filter>
+          </defs>
+        </svg>
+      )}
 
       <div
-        ref={trackRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
         style={{
-          backdropFilter: 'blur(28px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(28px) saturate(180%)',
+          backdropFilter: 'blur(32px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(32px) saturate(180%)',
+          background:
+            'linear-gradient(180deg, rgba(16, 38, 25, 0.72) 0%, rgba(5, 19, 11, 0.82) 100%)',
           boxShadow:
-            'inset 0 1px 0 rgba(255,255,255,0.22), inset 0 -1px 0 rgba(255,255,255,0.06), 0 16px 40px rgba(0,0,0,0.55)',
+            '0 18px 42px -8px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -0.5px 0 rgba(255, 255, 255, 0.05)',
         }}
-        className="relative grid w-full touch-none select-none grid-cols-4 items-center rounded-[2rem] border border-white/15 bg-[#061a0e]/65 p-1.5"
+        className="relative w-full rounded-full p-1"
       >
         <div
-          style={{
-            width: `${slotWidthPct}%`,
-            left: `${pillLeftPct}%`,
-            transition: isDragging
-              ? 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)'
-              : 'left 420ms cubic-bezier(0.22, 1.18, 0.36, 1), transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
-            transform: isDragging ? 'scale(1.09, 0.93)' : 'scale(1, 1)',
-          }}
-          className="pointer-events-none absolute inset-y-1.5 z-0 px-1"
+          ref={trackRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
+          className="relative grid w-full touch-none select-none grid-cols-4 items-center"
         >
+          {navItems.map((item, idx) => {
+            const Icon = item.icon
+            const isSelected = hoveredIndex === idx
+
+            return (
+              <button
+                key={item.to}
+                type="button"
+                onClick={() => {
+                  if (!isDragging && item.to !== pathname) {
+                    void navigate({ to: item.to })
+                  }
+                }}
+                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-opacity duration-150 ${
+                  isDragging && isSelected
+                    ? 'opacity-0'
+                    : isSelected
+                      ? 'text-[#e9c349]'
+                      : 'text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
+                }`}
+              >
+                <Icon className="h-[20px] w-[20px]" />
+                <span className="text-[10.5px] font-medium tracking-tight">
+                  {item.label}
+                </span>
+              </button>
+            )
+          })}
+
           <div
             style={{
-              background:
-                'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.05) 45%, rgba(255,255,255,0.09) 100%)',
-              backdropFilter: 'blur(20px) saturate(200%) brightness(1.18)',
-              WebkitBackdropFilter:
-                'blur(20px) saturate(200%) brightness(1.18)',
-              boxShadow:
-                'inset 0 1px 0.5px rgba(255,255,255,0.6), inset 0 -1px 1px rgba(255,255,255,0.14), inset 1px 0 0.5px rgba(255,255,255,0.25), inset -1px 0 0.5px rgba(255,255,255,0.15), 0 8px 24px rgba(0,0,0,0.35)',
-              filter: 'url(#liquid-glass-refract)',
+              width: `${slotWidthPct}%`,
+              left: `${clampedLeftPct}%`,
+              zIndex: isDragging ? 30 : 5,
+              transition: isDragging
+                ? 'transform 140ms cubic-bezier(0.2, 0.9, 0.3, 1)'
+                : 'left 440ms cubic-bezier(0.22, 1.16, 0.36, 1), transform 360ms cubic-bezier(0.22, 1.2, 0.36, 1)',
+              transform: `scale(${scaleX}, ${scaleY})`,
             }}
-            className="h-full w-full rounded-[1.5rem]"
-          />
-        </div>
-
-        {navItems.map((item, idx) => {
-          const Icon = item.icon
-          const isActive = displayIndex === idx
-
-          return (
-            <button
-              key={item.to}
-              type="button"
-              onClick={() => void navigate({ to: item.to })}
-              className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[1.5rem] py-2 transition-colors duration-200 ${
-                isActive
-                  ? 'text-[#e9c349]'
-                  : 'text-[#c9ebd0]/70 hover:text-[#c9ebd0]'
-              }`}
+            className="pointer-events-none absolute inset-y-0 will-change-transform"
+          >
+            <div
+              style={{
+                backdropFilter: displacementUrl
+                  ? `url(#${lensFilterId}) blur(${isDragging ? '1.5px' : '8px'}) saturate(200%) brightness(${isDragging ? '1.18' : '1.1'})`
+                  : `blur(${isDragging ? '4px' : '12px'}) saturate(190%) brightness(1.12)`,
+                WebkitBackdropFilter: `blur(${isDragging ? '3px' : '12px'}) saturate(200%) brightness(${isDragging ? '1.18' : '1.1'})`,
+                background: isDragging
+                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 52%, rgba(233,195,73,0.08) 100%)'
+                  : 'linear-gradient(180deg, rgba(255,255,255,0.13) 0%, rgba(255,255,255,0.05) 100%)',
+                boxShadow: isDragging
+                  ? '0 14px 30px -4px rgba(0, 0, 0, 0.55), 0 0 20px rgba(255, 255, 255, 0.08), inset 0 1.5px 2px rgba(255, 255, 255, 0.65), inset 0 -1.5px 3px rgba(255, 255, 255, 0.22)'
+                  : '0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.38), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12)',
+              }}
+              className="relative h-full w-full overflow-hidden rounded-full"
             >
-              <Icon
-                className={`h-5 w-5 transition-transform duration-200 ${
-                  isActive
-                    ? 'scale-105 drop-shadow-[0_0_8px_rgba(233,195,73,0.45)]'
-                    : ''
-                }`}
+              <div
+                style={{
+                  padding: '1px',
+                  background: isDragging
+                    ? 'linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.1) 38%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.55) 100%)'
+                    : 'linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.06) 42%, rgba(255,255,255,0.04) 65%, rgba(255,255,255,0.24) 100%)',
+                  WebkitMask:
+                    'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                  WebkitMaskComposite: 'xor',
+                  maskComposite: 'exclude',
+                }}
+                className="pointer-events-none absolute inset-0 rounded-full"
               />
-              <span className="text-[11px] font-medium md:text-xs">
-                {item.label}
-              </span>
-            </button>
-          )
-        })}
+
+              {isDragging && trackWidth > 0 && (
+                <div
+                  style={{
+                    width: `${trackWidth}px`,
+                    transform: `translateX(${-pillLeftPx}px)`,
+                  }}
+                  className="pointer-events-none absolute inset-y-0 left-0 grid grid-cols-4 items-center"
+                >
+                  {navItems.map((item, idx) => {
+                    const Icon = item.icon
+                    const itemCenterPx = ((idx + 0.5) / count) * trackWidth
+                    const lensCenterPx = pillLeftPx + pillWidthPx / 2
+                    const distNorm = Math.min(
+                      1,
+                      Math.abs(itemCenterPx - lensCenterPx) /
+                        (pillWidthPx * 0.75),
+                    )
+                    const mag = 1 + (1 - distNorm) * 0.16
+
+                    return (
+                      <div
+                        key={`lens-${item.to}`}
+                        style={{ transform: `scale(${mag})` }}
+                        className={`flex flex-col items-center justify-center gap-0.5 py-2 ${
+                          hoveredIndex === idx
+                            ? 'text-[#f6d773] drop-shadow-[0_0_10px_rgba(233,195,73,0.55)]'
+                            : 'text-white'
+                        }`}
+                      >
+                        <Icon className="h-[20px] w-[20px]" />
+                        <span className="text-[10.5px] font-semibold tracking-tight">
+                          {item.label}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </nav>
   )
