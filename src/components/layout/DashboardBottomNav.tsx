@@ -157,10 +157,8 @@ export function DashboardBottomNav() {
 
   useEffect(() => {
     setPendingIndex(null)
-    if (!isDragging) {
-      setHoveredIndex(activeRouteIndex)
-    }
-  }, [pathname, activeRouteIndex, isDragging])
+    setHoveredIndex(activeRouteIndex)
+  }, [pathname, activeRouteIndex])
 
   useEffect(() => {
     if (isDragging || trackWidth <= 0) return
@@ -438,16 +436,16 @@ export function DashboardBottomNav() {
                 key={item.to}
                 type="button"
                 onClick={() => handleTabClick(idx)}
-                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-[color,transform] duration-250 ease-out ${
+                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-[color,transform] duration-150 ease-out ${
                   isSelected
                     ? isDragging
-                      ? 'scale-110 text-[#f6d773]'
+                      ? 'scale-108 text-[#f6d773]'
                       : 'scale-103 text-[#e9c349]'
                     : 'scale-100 text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
                 }`}
               >
                 <Icon
-                  className={`h-[20px] w-[20px] transition-all duration-250 ${
+                  className={`h-[20px] w-[20px] ${
                     isSelected
                       ? 'drop-shadow-[0_0_8px_rgba(233,195,73,0.45)]'
                       : ''
