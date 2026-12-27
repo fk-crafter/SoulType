@@ -3,6 +3,9 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { MessageSquare, BookMarked, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+let cachedCapsuleMapUrl = ''
+let previousRouteIndex: number | null = null
+
 function LotusIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -22,7 +25,8 @@ function LotusIcon({ className }: { className?: string }) {
   )
 }
 
-function createConvexCapsuleMapUrl(width = 180, height = 104): string {
+function getConvexCapsuleMapUrl(width = 200, height = 112): string {
+  if (cachedCapsuleMapUrl) return cachedCapsuleMapUrl
   if (typeof document === 'undefined') return ''
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -68,7 +72,8 @@ function createConvexCapsuleMapUrl(width = 180, height = 104): string {
   }
 
   ctx.putImageData(img, 0, 0)
-  return canvas.toDataURL('image/png')
+  cachedCapsuleMapUrl = canvas.toDataURL('image/png')
+  return cachedCapsuleMapUrl
 }
 
 export function DashboardBottomNav() {
@@ -77,16 +82,6 @@ export function DashboardBottomNav() {
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const rawFilterId = useId().replace(/:/g, '')
   const lensFilterId = `ios-liquid-lens-${rawFilterId}`
-
-  const trackRef = useRef<HTMLDivElement>(null)
-  const [displacementUrl, setDisplacementUrl] = useState('')
-  const [trackWidth, setTrackWidth] = useState(360)
-  const [isDragging, setIsDragging] = useState(false)
-  const [pillCenterPct, setPillCenterPct] = useState<number | null>(null)
-  const [velocityStretch, setVelocityStretch] = useState(0)
-
-  const lastPointerRef = useRef<{ x: number; time: number } | null>(null)
-  const dragOffsetPctRef = useRef(0)
 
   const navItems = [
     { to: '/dashboard', label: t('bottomNav.sanctuary'), icon: LotusIcon },
@@ -105,8 +100,26 @@ export function DashboardBottomNav() {
     ),
   )
 
+  const trackRef = useRef<HTMLDivElement>(null)
+  const [displacementUrl, setDisplacementUrl] = useState('')
+  const [trackWidth, setTrackWidth] = useState(360)
+  const [isDragging, setIsDragging] = useState(false)
+  const [isFlightStretching, setIsFlightStretching] = useState(false)
+  const [pillCenterPct, setPillCenterPct] = useState<number | null>(null)
+  const [animatedIndex, setAnimatedIndex] = useState<number>(() =>
+    previousRouteIndex !== null ? previousRouteIndex : activeRouteIndex,
+  )
+  const [velocityStretch, setVelocityStretch] = useState(0)
+
+  const pointerStartRef = useRef<{
+    pointerId: number
+    startX: number
+    offsetPct: number
+  } | null>(null)
+  const lastPointerRef = useRef<{ x: number; time: number } | null>(null)
+
   useEffect(() => {
-    setDisplacementUrl(createConvexCapsuleMapUrl(200, 112))
+    setDisplacementUrl(getConvexCapsuleMapUrl(200, 112))
   }, [])
 
   useEffect(() => {
@@ -119,17 +132,38 @@ export function DashboardBottomNav() {
     return () => ro.disconnect()
   }, [])
 
-  const restingCenterPct = (activeRouteIndex + 0.5) * slotWidthPct
+  useEffect(() => {
+    if (previousRouteIndex !== null && previousRouteIndex !== activeRouteIndex) {
+      setIsFlightStretching(true)
+      const raf = requestAnimationFrame(() => {
+        setAnimatedIndex(activeRouteIndex)
+      })
+      const timer = setTimeout(() => {
+        setIsFlightStretching(false)
+      }, 260)
+      previousRouteIndex = activeRouteIndex
+      return () => {
+        cancelAnimationFrame(raf)
+        clearTimeout(timer)
+      }
+    }
+    setAnimatedIndex(activeRouteIndex)
+    previousRouteIndex = activeRouteIndex
+  }, [activeRouteIndex])
+
+  const restingCenterPct = (animatedIndex + 0.5) * slotWidthPct
   const currentCenterPct = pillCenterPct ?? restingCenterPct
   const clampedLeftPct = Math.max(
     0,
     Math.min(100 - slotWidthPct, currentCenterPct - slotWidthPct / 2),
   )
 
-  const hoveredIndex = Math.min(
-    count - 1,
-    Math.max(0, Math.floor((currentCenterPct / 100) * count)),
-  )
+  const hoveredIndex = isDragging
+    ? Math.min(
+        count - 1,
+        Math.max(0, Math.floor((currentCenterPct / 100) * count)),
+      )
+    : activeRouteIndex
 
   const getPctFromClientX = (clientX: number) => {
     const track = trackRef.current
@@ -146,18 +180,27 @@ export function DashboardBottomNav() {
     )
     if (tappedIdx !== activeRouteIndex) return
 
-    e.currentTarget.setPointerCapture(e.pointerId)
-    dragOffsetPctRef.current = rawPct - restingCenterPct
+    const activeCenter = (activeRouteIndex + 0.5) * slotWidthPct
+    pointerStartRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      offsetPct: rawPct - activeCenter,
+    }
     lastPointerRef.current = { x: e.clientX, time: performance.now() }
-    setIsDragging(true)
-    setPillCenterPct(restingCenterPct)
-    setVelocityStretch(0)
   }
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isDragging) return
+    const start = pointerStartRef.current
+    if (!start) return
+
+    if (!isDragging) {
+      if (Math.abs(e.clientX - start.startX) < 6) return
+      e.currentTarget.setPointerCapture(start.pointerId)
+      setIsDragging(true)
+    }
+
     const now = performance.now()
-    const rawPct = getPctFromClientX(e.clientX) - dragOffsetPctRef.current
+    const rawPct = getPctFromClientX(e.clientX) - start.offsetPct
     const minCenter = slotWidthPct / 2
     const maxCenter = 100 - slotWidthPct / 2
     const clampedCenter = Math.max(minCenter, Math.min(maxCenter, rawPct))
@@ -172,12 +215,17 @@ export function DashboardBottomNav() {
   }
 
   const finishDrag = () => {
+    pointerStartRef.current = null
+    lastPointerRef.current = null
+
     if (!isDragging) return
+
     const targetIdx = hoveredIndex
+    previousRouteIndex = targetIdx
+    setAnimatedIndex(targetIdx)
     setIsDragging(false)
     setPillCenterPct(null)
     setVelocityStretch(0)
-    lastPointerRef.current = null
 
     const target = navItems[targetIdx]
     if (target && target.to !== pathname) {
@@ -188,8 +236,16 @@ export function DashboardBottomNav() {
   const pillWidthPx = (trackWidth * slotWidthPct) / 100
   const pillLeftPx = (trackWidth * clampedLeftPct) / 100
 
-  const scaleX = isDragging ? 1.12 + velocityStretch : 1
-  const scaleY = isDragging ? 1.14 - velocityStretch * 0.45 : 1
+  const scaleX = isDragging
+    ? 1.11 + velocityStretch
+    : isFlightStretching
+      ? 1.07
+      : 1
+  const scaleY = isDragging
+    ? 1.12 - velocityStretch * 0.4
+    : isFlightStretching
+      ? 0.95
+      : 1
 
   return (
     <nav
@@ -266,7 +322,7 @@ export function DashboardBottomNav() {
                     void navigate({ to: item.to })
                   }
                 }}
-                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-opacity duration-150 ${
+                className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-all duration-300 ${
                   isDragging && isSelected
                     ? 'opacity-0'
                     : isSelected
@@ -288,8 +344,8 @@ export function DashboardBottomNav() {
               left: `${clampedLeftPct}%`,
               zIndex: isDragging ? 30 : 5,
               transition: isDragging
-                ? 'transform 140ms cubic-bezier(0.2, 0.9, 0.3, 1)'
-                : 'left 440ms cubic-bezier(0.22, 1.16, 0.36, 1), transform 360ms cubic-bezier(0.22, 1.2, 0.36, 1)',
+                ? 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)'
+                : 'left 500ms cubic-bezier(0.22, 1.08, 0.32, 1), transform 420ms cubic-bezier(0.22, 1.15, 0.36, 1)',
               transform: `scale(${scaleX}, ${scaleY})`,
             }}
             className="pointer-events-none absolute inset-y-0 will-change-transform"
@@ -307,7 +363,7 @@ export function DashboardBottomNav() {
                   ? '0 14px 30px -4px rgba(0, 0, 0, 0.55), 0 0 20px rgba(255, 255, 255, 0.08), inset 0 1.5px 2px rgba(255, 255, 255, 0.65), inset 0 -1.5px 3px rgba(255, 255, 255, 0.22)'
                   : '0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.38), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12)',
               }}
-              className="relative h-full w-full overflow-hidden rounded-full"
+              className="relative h-full w-full overflow-hidden rounded-full transition-[background,box-shadow] duration-300"
             >
               <div
                 style={{
@@ -320,7 +376,7 @@ export function DashboardBottomNav() {
                   WebkitMaskComposite: 'xor',
                   maskComposite: 'exclude',
                 }}
-                className="pointer-events-none absolute inset-0 rounded-full"
+                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-300"
               />
 
               {isDragging && trackWidth > 0 && (
