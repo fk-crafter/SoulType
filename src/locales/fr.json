@@ -180,7 +180,9 @@
   },
   "bottomNav": {
     "home": "Accueil",
+    "sanctuary": "Sanctuaire",
     "chat": "Coach",
+    "journal": "Journal",
     "discover": "Découvrir",
     "profile": "Profil"
   },

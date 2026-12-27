@@ -164,12 +164,23 @@ function ProfilePage() {
                 : t('profile.upgrade')}
             </Link>
           </div>
-          <div className="mt-5 w-full max-w-xs">
+          <div className="mt-5 flex w-full max-w-xs flex-col gap-2.5">
             <ShareMbtiCardButton
               type={profile.type}
               scores={scores}
               userName={profile.name}
             />
+            <Button
+              asChild
+              variant="outline"
+              className="h-11 w-full rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-[#c9ebd0] hover:bg-white/[0.08]"
+            >
+              <Link to="/discover">
+                {i18n.language.startsWith('fr')
+                  ? 'Explorer les 16 archétypes'
+                  : 'Explore all 16 archetypes'}
+              </Link>
+            </Button>
           </div>
         </div>
 

@@ -180,7 +180,9 @@
   },
   "bottomNav": {
     "home": "Home",
-    "chat": "Chat",
+    "sanctuary": "Sanctuary",
+    "chat": "Coach",
+    "journal": "Journal",
     "discover": "Discover",
     "profile": "Profile"
   },
