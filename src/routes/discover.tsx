@@ -259,16 +259,16 @@ function DiscoverPage() {
       : '/avatar-coach.png'
 
   return (
-    <div className="flex h-dvh flex-col bg-[#001809] text-[#c9ebd0] font-sans relative overflow-hidden select-none">
+    <div className="relative flex min-h-dvh flex-col select-none overflow-x-clip bg-[#001809] font-sans text-[#c9ebd0]">
       <div className="absolute w-125 h-125 top-24 -left-20 rounded-full bg-[#e9c349] opacity-10 blur-[100px] pointer-events-none z-0" />
       <div className="absolute w-150 h-150 bottom-0 -right-40 rounded-full bg-[#c5c0fe] opacity-10 blur-[100px] pointer-events-none z-0" />
 
       <header
         style={{
           paddingTop:
-            'max(1.25rem, calc(env(safe-area-inset-top, 0px) + 1rem))',
+            'max(1.75rem, calc(env(safe-area-inset-top, 0px) + 1.25rem))',
         }}
-        className="flex-none z-30 flex items-center justify-between border-b border-white/5 bg-[#001809] px-6 pb-4"
+        className="sticky top-0 z-40 flex-none flex items-center justify-between border-b border-white/5 bg-[#001809] px-6 pb-4"
       >
         <h1 className="font-serif text-2xl text-[#e9c349] tracking-tight font-normal">
           SoulType
@@ -288,7 +288,7 @@ function DiscoverPage() {
         </Link>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-6 md:px-8 pt-10 pb-32 max-w-4xl mx-auto w-full z-10 relative">
+      <main className="relative z-10 mx-auto w-full max-w-4xl flex-1 px-6 pb-32 pt-10 md:px-8">
         <section className="mb-12 text-center md:text-left">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/10 bg-white/5 text-xs font-mono text-[#e9c349] mb-4">
             <Sparkles className="h-3.5 w-3.5" /> {t('discover.badge')}

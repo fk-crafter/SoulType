@@ -249,6 +249,17 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body className="font-sans antialiased wrap-anywhere selection:bg-[#e9c349]/20 bg-[#001809] dark text-[#c9ebd0]">
+        {pathname !== '/' &&
+          !pathname.startsWith('/fr') &&
+          !pathname.startsWith('/en') && (
+            <div
+              aria-hidden="true"
+              style={{
+                height: 'max(14px, env(safe-area-inset-top, 0px))',
+              }}
+              className="pointer-events-none fixed inset-x-0 top-0 z-[9999] bg-[#001809] md:hidden"
+            />
+          )}
         {children}
         {['/dashboard', '/journal', '/profile', '/discover', '/subscription'].some(
           (route) => pathname === route || pathname.startsWith(`${route}/`),

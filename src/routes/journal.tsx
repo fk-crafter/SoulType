@@ -139,16 +139,16 @@ function JournalPage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-[#001809] text-[#c9ebd0] font-sans relative overflow-hidden">
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-[#001809] font-sans text-[#c9ebd0]">
       <div className="absolute w-125 h-125 top-24 -left-20 rounded-full bg-[#c5c0fe] opacity-10 blur-[80px] pointer-events-none z-0" />
       <div className="absolute w-100 h-100 top-1/2 -right-20 rounded-full bg-[#e9c349] opacity-5 blur-[80px] pointer-events-none z-0" />
 
       <header
         style={{
           paddingTop:
-            'max(1.25rem, calc(env(safe-area-inset-top, 0px) + 1rem))',
+            'max(1.75rem, calc(env(safe-area-inset-top, 0px) + 1.25rem))',
         }}
-        className="flex-none z-30 flex items-center gap-4 border-b border-white/5 bg-[#001809] px-6 pb-4"
+        className="sticky top-0 z-40 flex-none flex items-center gap-4 border-b border-white/5 bg-[#001809] px-6 pb-4"
       >
         <Link
           to="/dashboard"
@@ -161,7 +161,7 @@ function JournalPage() {
         </h1>
       </header>
 
-      <main className="relative z-10 flex-1 overflow-y-auto px-6 pb-24 pt-4">
+      <main className="relative z-10 flex-1 px-6 pb-28 pt-4">
         <div className="mx-auto flex w-full max-w-md flex-col space-y-6">
           <motion.div
             initial={{ opacity: 0, y: 15 }}

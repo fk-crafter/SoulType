@@ -222,9 +222,9 @@ function ChatPage() {
       <header
         style={{
           paddingTop:
-            'max(1.25rem, calc(env(safe-area-inset-top, 0px) + 1rem))',
+            'max(1.75rem, calc(env(safe-area-inset-top, 0px) + 1.25rem))',
         }}
-        className="flex-none z-30 flex items-center justify-between gap-2 sm:gap-4 border-b border-white/5 bg-[#001809] px-4 sm:px-6 pb-4"
+        className="sticky top-0 z-40 flex-none flex items-center justify-between gap-2 sm:gap-4 border-b border-white/5 bg-[#001809] px-4 sm:px-6 pb-4"
       >
         <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
           <Link

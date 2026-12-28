@@ -305,7 +305,7 @@ function DashboardPage() {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-[#001809] text-[#c9ebd0] font-sans relative overflow-hidden">
+    <div className="relative flex min-h-dvh flex-col overflow-x-clip bg-[#001809] font-sans text-[#c9ebd0]">
       {onboardingStep === 'analysis' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#001809]/95 backdrop-blur-xl px-4">
           <div className="w-full max-w-md rounded-[2rem] border border-white/10 bg-[#032110] p-10 shadow-2xl relative overflow-hidden flex flex-col items-center text-center">
@@ -387,7 +387,7 @@ function DashboardPage() {
 
       <DashboardHeader user={user} />
 
-      <main className="flex-1 overflow-y-auto px-6 pb-32 pt-6">
+      <main className="flex-1 px-6 pb-32 pt-6">
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
           <motion.div
             initial={{ opacity: 0, y: 12 }}
