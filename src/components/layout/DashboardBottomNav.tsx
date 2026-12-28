@@ -105,9 +105,12 @@ export function DashboardBottomNav() {
   const hasMeasuredRef = useRef(false)
   const prevIndexRef = useRef(activeRouteIndex)
   const xAnimRef = useRef<ReturnType<typeof animate> | null>(null)
+  const dragPauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const bounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [displacementUrl, setDisplacementUrl] = useState('')
   const [trackWidth, setTrackWidth] = useState(368)
+  const [isPressed, setIsPressed] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [hoveredIndex, setHoveredIndex] = useState(activeRouteIndex)
   const [pendingIndex, setPendingIndex] = useState<number | null>(null)
@@ -115,9 +118,14 @@ export function DashboardBottomNav() {
   const pillWidthPx = trackWidth / count
   const visualTargetIndex = pendingIndex ?? activeRouteIndex
 
-  const pillX = useMotionValue(activeRouteIndex * pillWidthPx)
-  const pillScaleX = useSpring(1, { stiffness: 240, damping: 24, mass: 0.8 })
-  const pillScaleY = useSpring(1, { stiffness: 240, damping: 24, mass: 0.8 })
+  const pillTargetX = useMotionValue(activeRouteIndex * pillWidthPx)
+  const pillX = useSpring(pillTargetX, {
+    stiffness: 380,
+    damping: 22,
+    mass: 0.72,
+  })
+  const pillScaleX = useSpring(1, { stiffness: 430, damping: 12.5, mass: 0.72 })
+  const pillScaleY = useSpring(1, { stiffness: 430, damping: 12.5, mass: 0.72 })
 
   const pointerStartRef = useRef<{
     pointerId: number
@@ -134,6 +142,8 @@ export function DashboardBottomNav() {
     setDisplacementUrl(getConvexCapsuleMapUrl(200, 112))
     return () => {
       xAnimRef.current?.stop()
+      if (dragPauseTimerRef.current) clearTimeout(dragPauseTimerRef.current)
+      if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current)
     }
   }, [])
 
@@ -146,14 +156,16 @@ export function DashboardBottomNav() {
       setTrackWidth(w)
       if (!hasMeasuredRef.current) {
         hasMeasuredRef.current = true
-        pillX.set((w / count) * visualTargetIndex)
+        const initialX = (w / count) * visualTargetIndex
+        pillTargetX.set(initialX)
+        pillX.jump(initialX)
       }
     }
     update()
     const ro = new ResizeObserver(update)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [count, pillX, visualTargetIndex])
+  }, [count, pillTargetX, pillX, visualTargetIndex])
 
   useEffect(() => {
     setPendingIndex(null)
@@ -167,21 +179,20 @@ export function DashboardBottomNav() {
     prevIndexRef.current = visualTargetIndex
 
     xAnimRef.current?.stop()
-    xAnimRef.current = animate(pillX, targetX, {
-      type: 'spring',
-      stiffness: 250,
-      damping: 26,
-      mass: 0.9,
-    })
+    pillTargetX.set(targetX)
 
     if (dist > 0) {
-      const boost = Math.min(0.12, 0.05 + dist * 0.025)
+      const boost = Math.min(0.22, 0.1 + dist * 0.04)
       pillScaleX.set(1 + boost)
-      pillScaleY.set(1 - boost * 0.38)
+      pillScaleY.set(1 - boost * 0.45)
       const timer = setTimeout(() => {
-        pillScaleX.set(1)
-        pillScaleY.set(1)
-      }, 170)
+        pillScaleX.set(0.95)
+        pillScaleY.set(1.06)
+        bounceTimerRef.current = setTimeout(() => {
+          pillScaleX.set(1)
+          pillScaleY.set(1)
+        }, 90)
+      }, 145)
       return () => clearTimeout(timer)
     }
   }, [
@@ -189,15 +200,30 @@ export function DashboardBottomNav() {
     trackWidth,
     count,
     isDragging,
-    pillX,
+    pillTargetX,
     pillScaleX,
     pillScaleY,
   ])
 
+  const triggerActiveTapBounce = () => {
+    if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current)
+    pillScaleX.set(1.15)
+    pillScaleY.set(1.14)
+    bounceTimerRef.current = setTimeout(() => {
+      pillScaleX.set(1)
+      pillScaleY.set(1)
+    }, 95)
+  }
+
   const handleTabClick = (idx: number) => {
     if (isDragging) return
     const target = navItems[idx]
-    if (!target || target.to === pathname) return
+    if (!target) return
+
+    if (target.to === pathname) {
+      triggerActiveTapBounce()
+      return
+    }
 
     setPendingIndex(idx)
     setHoveredIndex(idx)
@@ -205,7 +231,7 @@ export function DashboardBottomNav() {
     if (target.to === '/chat') {
       setTimeout(() => {
         void navigate({ to: target.to })
-      }, 210)
+      }, 230)
     } else {
       void navigate({ to: target.to })
     }
@@ -223,6 +249,11 @@ export function DashboardBottomNav() {
     if (tappedIdx !== visualTargetIndex) return
 
     xAnimRef.current?.stop()
+    if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current)
+
+    setIsPressed(true)
+    pillScaleX.set(1.13)
+    pillScaleY.set(1.14)
 
     pointerStartRef.current = {
       pointerId: e.pointerId,
@@ -242,23 +273,29 @@ export function DashboardBottomNav() {
 
     const dx = e.clientX - start.startX
     if (!isDragging) {
-      if (Math.abs(dx) < 6) return
+      if (Math.abs(dx) < 5) return
       e.currentTarget.setPointerCapture(start.pointerId)
       setIsDragging(true)
-      pillScaleX.set(1.07)
-      pillScaleY.set(1.08)
     }
 
     const maxLeft = trackWidth - pillWidthPx
-    const nextX = Math.max(0, Math.min(maxLeft, start.startPillX + dx))
-    pillX.set(nextX)
+    const rawX = start.startPillX + dx
+    let nextX = rawX
+    if (rawX < 0) {
+      nextX = rawX * 0.22
+    } else if (rawX > maxLeft) {
+      nextX = maxLeft + (rawX - maxLeft) * 0.22
+    }
+    pillTargetX.set(nextX)
 
-    const centerPx = nextX + pillWidthPx / 2
+    const clampedCenter =
+      Math.max(0, Math.min(maxLeft, nextX)) + pillWidthPx / 2
     const nextIdx = Math.min(
       count - 1,
-      Math.max(0, Math.floor((centerPx / trackWidth) * count)),
+      Math.max(0, Math.floor((clampedCenter / trackWidth) * count)),
     )
-    if (nextIdx !== hoveredIndex) {
+    const crossedSlot = nextIdx !== hoveredIndex
+    if (crossedSlot) {
       setHoveredIndex(nextIdx)
     }
 
@@ -267,23 +304,43 @@ export function DashboardBottomNav() {
       const dt = Math.max(8, now - lastPointerRef.current.time)
       const signedVx = ((e.clientX - lastPointerRef.current.x) / dt) * 1000
       const absVx = Math.abs(signedVx) / 1000
-      const stretch = Math.min(0.11, absVx * 0.065)
-      pillScaleX.set(1.07 + stretch)
-      pillScaleY.set(1.08 - stretch * 0.35)
+      const stretch = Math.min(0.18, absVx * 0.1 + (crossedSlot ? 0.06 : 0))
+
+      pillScaleX.set(1.11 + stretch)
+      pillScaleY.set(Math.max(0.86, 1.12 - stretch * 0.65))
+
       lastPointerRef.current = {
         x: e.clientX,
         time: now,
         velocityPxPerSec: signedVx,
       }
     }
+
+    if (dragPauseTimerRef.current) clearTimeout(dragPauseTimerRef.current)
+    dragPauseTimerRef.current = setTimeout(() => {
+      pillScaleX.set(1.11)
+      pillScaleY.set(1.12)
+    }, 65)
   }
 
   const finishDrag = () => {
     const releaseVelocity = lastPointerRef.current?.velocityPxPerSec ?? 0
     pointerStartRef.current = null
     lastPointerRef.current = null
+    if (dragPauseTimerRef.current) clearTimeout(dragPauseTimerRef.current)
 
-    if (!isDragging) return
+    if (!isDragging) {
+      if (isPressed) {
+        setIsPressed(false)
+        pillScaleX.set(0.95)
+        pillScaleY.set(0.95)
+        bounceTimerRef.current = setTimeout(() => {
+          pillScaleX.set(1)
+          pillScaleY.set(1)
+        }, 70)
+      }
+      return
+    }
 
     const projectedCenter =
       pillX.get() + pillWidthPx / 2 + releaseVelocity * 0.045
@@ -293,29 +350,26 @@ export function DashboardBottomNav() {
     )
     const targetX = targetIdx * pillWidthPx
 
+    setIsPressed(false)
     setIsDragging(false)
     setPendingIndex(targetIdx)
     setHoveredIndex(targetIdx)
     prevIndexRef.current = targetIdx
 
-    xAnimRef.current?.stop()
-    xAnimRef.current = animate(pillX, targetX, {
-      type: 'spring',
-      stiffness: 230,
-      damping: 26,
-      mass: 0.88,
-      velocity: Math.max(-850, Math.min(850, releaseVelocity * 0.6)),
-    })
-
-    pillScaleX.set(1)
-    pillScaleY.set(1)
+    pillTargetX.set(targetX)
+    pillScaleX.set(0.94)
+    pillScaleY.set(1.06)
+    bounceTimerRef.current = setTimeout(() => {
+      pillScaleX.set(1)
+      pillScaleY.set(1)
+    }, 85)
 
     const target = navItems[targetIdx]
     if (target && target.to !== pathname) {
       if (target.to === '/chat') {
         setTimeout(() => {
           void navigate({ to: target.to })
-        }, 210)
+        }, 230)
       } else {
         void navigate({ to: target.to })
       }
@@ -323,6 +377,7 @@ export function DashboardBottomNav() {
   }
 
   const displayedSelectedIdx = isDragging ? hoveredIndex : visualTargetIndex
+  const isGlassActive = isDragging || isPressed
 
   return (
     <nav
@@ -402,27 +457,27 @@ export function DashboardBottomNav() {
                   : 'blur(10px) saturate(190%) brightness(1.12)',
                 WebkitBackdropFilter:
                   'blur(10px) saturate(200%) brightness(1.14)',
-                background: isDragging
-                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.06) 55%, rgba(233,195,73,0.09) 100%)'
+                background: isGlassActive
+                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 55%, rgba(233,195,73,0.1) 100%)'
                   : 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.05) 100%)',
-                boxShadow: isDragging
-                  ? '0 12px 26px -4px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 255, 255, 0.08), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.6), inset 0 -1px 2px rgba(255, 255, 255, 0.18)'
+                boxShadow: isGlassActive
+                  ? '0 12px 26px -4px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 255, 255, 0.1), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.65), inset 0 -1px 2px rgba(255, 255, 255, 0.2)'
                   : '0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.4), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12)',
               }}
-              className="relative h-full w-full overflow-hidden rounded-full transition-[background,box-shadow] duration-300 ease-out"
+              className="relative h-full w-full overflow-hidden rounded-full transition-[background,box-shadow] duration-250 ease-out"
             >
               <div
                 style={{
                   padding: '1px',
-                  background: isDragging
-                    ? 'linear-gradient(135deg, rgba(255,255,255,0.82) 0%, rgba(255,255,255,0.1) 38%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.52) 100%)'
+                  background: isGlassActive
+                    ? 'linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.12) 38%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.55) 100%)'
                     : 'linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.06) 42%, rgba(255,255,255,0.04) 65%, rgba(255,255,255,0.24) 100%)',
                   WebkitMask:
                     'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
                   WebkitMaskComposite: 'xor',
                   maskComposite: 'exclude',
                 }}
-                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-300 ease-out"
+                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-250 ease-out"
               />
             </div>
           </motion.div>
@@ -438,7 +493,7 @@ export function DashboardBottomNav() {
                 onClick={() => handleTabClick(idx)}
                 className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-[color,transform] duration-150 ease-out ${
                   isSelected
-                    ? isDragging
+                    ? isGlassActive
                       ? 'scale-108 text-[#f6d773]'
                       : 'scale-103 text-[#e9c349]'
                     : 'scale-100 text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
