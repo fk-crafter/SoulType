@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
-import { animate, motion, useMotionValue, useSpring } from 'motion/react'
+import { motion, useMotionValue, useSpring } from 'motion/react'
 import { MessageSquare, BookMarked, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -25,7 +25,7 @@ function LotusIcon({ className }: { className?: string }) {
   )
 }
 
-function getConvexCapsuleMapUrl(width = 200, height = 112): string {
+function getConvexCapsuleMapUrl(width = 220, height = 128): string {
   if (cachedCapsuleMapUrl) return cachedCapsuleMapUrl
   if (typeof document === 'undefined') return ''
   const canvas = document.createElement('canvas')
@@ -40,7 +40,7 @@ function getConvexCapsuleMapUrl(width = 200, height = 112): string {
   const halfW = width / 2
   const halfH = height / 2
   const innerHalfW = Math.max(0, halfW - radius)
-  const bezel = radius * 0.72
+  const bezel = radius * 0.58
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -56,7 +56,7 @@ function getConvexCapsuleMapUrl(width = 200, height = 112): string {
 
       if (distFromEdge > 0 && distFromEdge < bezel && distFromSpine > 0.001) {
         const t = 1 - distFromEdge / bezel
-        const profile = Math.pow(t, 1.85)
+        const profile = Math.pow(t, 2.15)
         const dirX = (px >= 0 ? 1 : -1) * (qx / distFromSpine)
         const dirY = (py >= 0 ? 1 : -1) * (qy / distFromSpine)
         r = Math.round(128 - dirX * profile * 127)
@@ -81,7 +81,7 @@ export function DashboardBottomNav() {
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const rawFilterId = useId().replace(/:/g, '')
-  const lensFilterId = `ios-liquid-lens-${rawFilterId}`
+  const lensFilterId = `ios-chromatic-lens-${rawFilterId}`
 
   const navItems = [
     { to: '/dashboard', label: t('bottomNav.sanctuary'), icon: LotusIcon },
@@ -104,7 +104,6 @@ export function DashboardBottomNav() {
   const trackRef = useRef<HTMLDivElement>(null)
   const hasMeasuredRef = useRef(false)
   const prevIndexRef = useRef(activeRouteIndex)
-  const xAnimRef = useRef<ReturnType<typeof animate> | null>(null)
   const dragPauseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const bounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -120,12 +119,12 @@ export function DashboardBottomNav() {
 
   const pillTargetX = useMotionValue(activeRouteIndex * pillWidthPx)
   const pillX = useSpring(pillTargetX, {
-    stiffness: 380,
-    damping: 22,
-    mass: 0.72,
+    stiffness: 235,
+    damping: 21,
+    mass: 0.92,
   })
-  const pillScaleX = useSpring(1, { stiffness: 430, damping: 12.5, mass: 0.72 })
-  const pillScaleY = useSpring(1, { stiffness: 430, damping: 12.5, mass: 0.72 })
+  const pillScaleX = useSpring(1, { stiffness: 410, damping: 12.5, mass: 0.74 })
+  const pillScaleY = useSpring(1, { stiffness: 410, damping: 12.5, mass: 0.74 })
 
   const pointerStartRef = useRef<{
     pointerId: number
@@ -139,9 +138,8 @@ export function DashboardBottomNav() {
   } | null>(null)
 
   useEffect(() => {
-    setDisplacementUrl(getConvexCapsuleMapUrl(200, 112))
+    setDisplacementUrl(getConvexCapsuleMapUrl(220, 128))
     return () => {
-      xAnimRef.current?.stop()
       if (dragPauseTimerRef.current) clearTimeout(dragPauseTimerRef.current)
       if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current)
     }
@@ -178,21 +176,20 @@ export function DashboardBottomNav() {
     const dist = Math.abs(visualTargetIndex - prevIndexRef.current)
     prevIndexRef.current = visualTargetIndex
 
-    xAnimRef.current?.stop()
     pillTargetX.set(targetX)
 
     if (dist > 0) {
-      const boost = Math.min(0.22, 0.1 + dist * 0.04)
+      const boost = Math.min(0.2, 0.09 + dist * 0.035)
       pillScaleX.set(1 + boost)
-      pillScaleY.set(1 - boost * 0.45)
+      pillScaleY.set(1 - boost * 0.42)
       const timer = setTimeout(() => {
         pillScaleX.set(0.95)
-        pillScaleY.set(1.06)
+        pillScaleY.set(1.05)
         bounceTimerRef.current = setTimeout(() => {
           pillScaleX.set(1)
           pillScaleY.set(1)
-        }, 90)
-      }, 145)
+        }, 105)
+      }, 190)
       return () => clearTimeout(timer)
     }
   }, [
@@ -207,12 +204,12 @@ export function DashboardBottomNav() {
 
   const triggerActiveTapBounce = () => {
     if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current)
-    pillScaleX.set(1.15)
-    pillScaleY.set(1.14)
+    pillScaleX.set(1.16)
+    pillScaleY.set(1.22)
     bounceTimerRef.current = setTimeout(() => {
       pillScaleX.set(1)
       pillScaleY.set(1)
-    }, 95)
+    }, 110)
   }
 
   const handleTabClick = (idx: number) => {
@@ -231,7 +228,7 @@ export function DashboardBottomNav() {
     if (target.to === '/chat') {
       setTimeout(() => {
         void navigate({ to: target.to })
-      }, 230)
+      }, 280)
     } else {
       void navigate({ to: target.to })
     }
@@ -248,12 +245,11 @@ export function DashboardBottomNav() {
     )
     if (tappedIdx !== visualTargetIndex) return
 
-    xAnimRef.current?.stop()
     if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current)
 
     setIsPressed(true)
-    pillScaleX.set(1.13)
-    pillScaleY.set(1.14)
+    pillScaleX.set(1.15)
+    pillScaleY.set(1.24)
 
     pointerStartRef.current = {
       pointerId: e.pointerId,
@@ -304,10 +300,10 @@ export function DashboardBottomNav() {
       const dt = Math.max(8, now - lastPointerRef.current.time)
       const signedVx = ((e.clientX - lastPointerRef.current.x) / dt) * 1000
       const absVx = Math.abs(signedVx) / 1000
-      const stretch = Math.min(0.18, absVx * 0.1 + (crossedSlot ? 0.06 : 0))
+      const stretch = Math.min(0.2, absVx * 0.1 + (crossedSlot ? 0.06 : 0))
 
-      pillScaleX.set(1.11 + stretch)
-      pillScaleY.set(Math.max(0.86, 1.12 - stretch * 0.65))
+      pillScaleX.set(1.15 + stretch)
+      pillScaleY.set(Math.max(0.96, 1.24 - stretch * 0.6))
 
       lastPointerRef.current = {
         x: e.clientX,
@@ -318,8 +314,8 @@ export function DashboardBottomNav() {
 
     if (dragPauseTimerRef.current) clearTimeout(dragPauseTimerRef.current)
     dragPauseTimerRef.current = setTimeout(() => {
-      pillScaleX.set(1.11)
-      pillScaleY.set(1.12)
+      pillScaleX.set(1.15)
+      pillScaleY.set(1.24)
     }, 65)
   }
 
@@ -337,7 +333,7 @@ export function DashboardBottomNav() {
         bounceTimerRef.current = setTimeout(() => {
           pillScaleX.set(1)
           pillScaleY.set(1)
-        }, 70)
+        }, 75)
       }
       return
     }
@@ -362,14 +358,14 @@ export function DashboardBottomNav() {
     bounceTimerRef.current = setTimeout(() => {
       pillScaleX.set(1)
       pillScaleY.set(1)
-    }, 85)
+    }, 95)
 
     const target = navItems[targetIdx]
     if (target && target.to !== pathname) {
       if (target.to === '/chat') {
         setTimeout(() => {
           void navigate({ to: target.to })
-        }, 230)
+        }, 280)
       } else {
         void navigate({ to: target.to })
       }
@@ -395,10 +391,10 @@ export function DashboardBottomNav() {
           <defs>
             <filter
               id={lensFilterId}
-              x="0%"
-              y="0%"
-              width="100%"
-              height="100%"
+              x="-10%"
+              y="-10%"
+              width="120%"
+              height="120%"
               colorInterpolationFilters="sRGB"
             >
               <feImage
@@ -413,10 +409,47 @@ export function DashboardBottomNav() {
               <feDisplacementMap
                 in="SourceGraphic"
                 in2="lensMap"
-                scale="18"
+                scale="42"
                 xChannelSelector="R"
                 yChannelSelector="G"
+                result="dispR"
               />
+              <feColorMatrix
+                in="dispR"
+                type="matrix"
+                values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"
+                result="chR"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="lensMap"
+                scale="31"
+                xChannelSelector="R"
+                yChannelSelector="G"
+                result="dispG"
+              />
+              <feColorMatrix
+                in="dispG"
+                type="matrix"
+                values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"
+                result="chG"
+              />
+              <feDisplacementMap
+                in="SourceGraphic"
+                in2="lensMap"
+                scale="20"
+                xChannelSelector="R"
+                yChannelSelector="G"
+                result="dispB"
+              />
+              <feColorMatrix
+                in="dispB"
+                type="matrix"
+                values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"
+                result="chB"
+              />
+              <feBlend in="chR" in2="chG" mode="screen" result="rg" />
+              <feBlend in="rg" in2="chB" mode="screen" />
             </filter>
           </defs>
         </svg>
@@ -424,12 +457,12 @@ export function DashboardBottomNav() {
 
       <div
         style={{
-          backdropFilter: 'blur(32px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(32px) saturate(180%)',
+          backdropFilter: 'blur(30px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(30px) saturate(180%)',
           background:
-            'linear-gradient(180deg, rgba(16, 38, 25, 0.72) 0%, rgba(5, 19, 11, 0.82) 100%)',
+            'linear-gradient(180deg, rgba(20, 42, 29, 0.78) 0%, rgba(7, 22, 13, 0.88) 100%)',
           boxShadow:
-            '0 18px 42px -8px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -0.5px 0 rgba(255, 255, 255, 0.05)',
+            '0 18px 42px -8px rgba(0, 0, 0, 0.7), 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -0.5px 0 rgba(255, 255, 255, 0.05)',
         }}
         className="relative w-full rounded-full p-1"
       >
@@ -447,37 +480,51 @@ export function DashboardBottomNav() {
               x: pillX,
               scaleX: pillScaleX,
               scaleY: pillScaleY,
+              zIndex: isGlassActive ? 30 : 0,
             }}
-            className="pointer-events-none absolute inset-y-0 left-0 z-0 will-change-transform"
+            className="pointer-events-none absolute inset-y-0 left-0 will-change-transform"
           >
             <div
               style={{
-                backdropFilter: displacementUrl
-                  ? `url(#${lensFilterId}) blur(10px) saturate(200%) brightness(1.14)`
-                  : 'blur(10px) saturate(190%) brightness(1.12)',
-                WebkitBackdropFilter:
-                  'blur(10px) saturate(200%) brightness(1.14)',
-                background: isGlassActive
-                  ? 'radial-gradient(120% 100% at 50% 0%, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0.06) 55%, rgba(233,195,73,0.1) 100%)'
-                  : 'linear-gradient(180deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0.05) 100%)',
-                boxShadow: isGlassActive
-                  ? '0 12px 26px -4px rgba(0, 0, 0, 0.5), 0 0 18px rgba(255, 255, 255, 0.1), inset 0 1.5px 1.5px rgba(255, 255, 255, 0.65), inset 0 -1px 2px rgba(255, 255, 255, 0.2)'
-                  : '0 4px 14px rgba(0, 0, 0, 0.28), inset 0 1px 0.5px rgba(255, 255, 255, 0.4), inset 0 -0.5px 0.5px rgba(255, 255, 255, 0.12)',
+                background: 'rgba(0, 10, 4, 0.54)',
+                boxShadow:
+                  'inset 0 1px 1px rgba(0, 0, 0, 0.45), inset 0 -0.5px 0 rgba(255, 255, 255, 0.09)',
               }}
-              className="relative h-full w-full overflow-hidden rounded-full transition-[background,box-shadow] duration-250 ease-out"
+              className={`absolute inset-0 rounded-full transition-opacity duration-200 ease-out ${
+                isGlassActive ? 'opacity-0' : 'opacity-100'
+              }`}
+            />
+
+            <div
+              style={{
+                backdropFilter:
+                  isGlassActive && displacementUrl
+                    ? `url(#${lensFilterId}) saturate(145%) contrast(106%)`
+                    : 'none',
+                WebkitBackdropFilter: isGlassActive
+                  ? 'saturate(140%) contrast(105%)'
+                  : 'none',
+                background:
+                  'radial-gradient(84% 88% at 50% 50%, rgba(255,255,255,0) 64%, rgba(255,255,255,0.07) 88%, rgba(255,255,255,0.22) 100%)',
+                boxShadow:
+                  '0 14px 32px rgba(0, 0, 0, 0.55), 0 0 0 0.75px rgba(0, 0, 0, 0.65), inset 0 1.5px 1px rgba(255, 255, 255, 0.78), inset 0 -1.5px 1px rgba(255, 255, 255, 0.45)',
+              }}
+              className={`relative h-full w-full overflow-hidden rounded-full transition-opacity duration-200 ease-out ${
+                isGlassActive ? 'opacity-100' : 'opacity-0'
+              }`}
             >
               <div
                 style={{
-                  padding: '1px',
-                  background: isGlassActive
-                    ? 'linear-gradient(135deg, rgba(255,255,255,0.85) 0%, rgba(255,255,255,0.12) 38%, rgba(255,255,255,0.06) 62%, rgba(255,255,255,0.55) 100%)'
-                    : 'linear-gradient(135deg, rgba(255,255,255,0.45) 0%, rgba(255,255,255,0.06) 42%, rgba(255,255,255,0.04) 65%, rgba(255,255,255,0.24) 100%)',
+                  padding: '2.2px',
+                  background:
+                    'conic-gradient(from 35deg, rgba(0,240,255,0.58), rgba(255,255,255,0.88), rgba(255,145,40,0.62), rgba(80,255,150,0.45), rgba(255,255,255,0.85), rgba(255,85,55,0.58), rgba(0,240,255,0.58))',
                   WebkitMask:
                     'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
                   WebkitMaskComposite: 'xor',
                   maskComposite: 'exclude',
+                  filter: 'blur(0.5px)',
                 }}
-                className="pointer-events-none absolute inset-0 rounded-full transition-all duration-250 ease-out"
+                className="pointer-events-none absolute inset-0 rounded-full opacity-90"
               />
             </div>
           </motion.div>
@@ -495,14 +542,14 @@ export function DashboardBottomNav() {
                   isSelected
                     ? isGlassActive
                       ? 'scale-108 text-[#f6d773]'
-                      : 'scale-103 text-[#e9c349]'
-                    : 'scale-100 text-[#c9ebd0]/65 hover:text-[#c9ebd0]/90'
+                      : 'scale-100 text-[#e9c349]'
+                    : 'scale-100 text-[#c9ebd0]/70 hover:text-[#c9ebd0]'
                 }`}
               >
                 <Icon
                   className={`h-[20px] w-[20px] ${
                     isSelected
-                      ? 'drop-shadow-[0_0_8px_rgba(233,195,73,0.45)]'
+                      ? 'drop-shadow-[0_0_8px_rgba(233,195,73,0.4)]'
                       : ''
                   }`}
                 />
