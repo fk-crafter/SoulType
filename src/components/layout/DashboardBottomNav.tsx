@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useNavigate, useRouterState } from '@tanstack/react-router'
+import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
 import { animate, motion, useMotionValue, useSpring } from 'motion/react'
 import { MessageSquare, BookMarked, User } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -79,6 +79,7 @@ function getConvexCapsuleMapUrl(width = 200, height = 112): string {
 export function DashboardBottomNav() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const router = useRouter()
   const pathname = useRouterState({ select: (s) => s.location.pathname })
   const rawFilterId = useId().replace(/:/g, '')
   const lensFilterId = `ios-liquid-lens-${rawFilterId}`
@@ -140,12 +141,18 @@ export function DashboardBottomNav() {
 
   useEffect(() => {
     setDisplacementUrl(getConvexCapsuleMapUrl(200, 112))
+    const preloadTimer = setTimeout(() => {
+      for (const route of ['/dashboard', '/chat', '/journal', '/profile']) {
+        void router.preloadRoute({ to: route }).catch(() => null)
+      }
+    }, 350)
     return () => {
+      clearTimeout(preloadTimer)
       xAnimRef.current?.stop()
       if (dragPauseTimerRef.current) clearTimeout(dragPauseTimerRef.current)
       if (bounceTimerRef.current) clearTimeout(bounceTimerRef.current)
     }
-  }, [])
+  }, [router])
 
   useEffect(() => {
     const el = trackRef.current
@@ -297,6 +304,7 @@ export function DashboardBottomNav() {
     const crossedSlot = nextIdx !== hoveredIndex
     if (crossedSlot) {
       setHoveredIndex(nextIdx)
+      void router.preloadRoute({ to: navItems[nextIdx].to }).catch(() => null)
     }
 
     const now = performance.now()
@@ -490,6 +498,15 @@ export function DashboardBottomNav() {
               <button
                 key={item.to}
                 type="button"
+                onMouseEnter={() =>
+                  void router.preloadRoute({ to: item.to }).catch(() => null)
+                }
+                onFocus={() =>
+                  void router.preloadRoute({ to: item.to }).catch(() => null)
+                }
+                onPointerDown={() =>
+                  void router.preloadRoute({ to: item.to }).catch(() => null)
+                }
                 onClick={() => handleTabClick(idx)}
                 className={`relative z-10 flex cursor-pointer flex-col items-center justify-center gap-0.5 rounded-full py-2 transition-[color,transform] duration-150 ease-out ${
                   isSelected
