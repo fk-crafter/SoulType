@@ -5,12 +5,13 @@ import {
   Body,
   Headers,
   Req,
+  Res,
   UnauthorizedException,
   BadRequestException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ChatService } from './chat.service';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { auth } from '../auth';
 import { fromNodeHeaders } from 'better-auth/node';
 
@@ -61,5 +62,45 @@ export class ChatController {
       reply: reply.content,
       newScore: reply.newScore,
     };
+  }
+
+  @Post('stream')
+  @Throttle({ default: { limit: 15, ttl: 60000 } })
+  async streamMessage(
+    @Req() req: Request,
+    @Res() res: Response,
+    @Headers('x-user-lang') userLang: string,
+    @Body() body: { content: string },
+  ) {
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
+    if (!session?.user) {
+      throw new UnauthorizedException('Utilisateur non identifié');
+    }
+
+    const trimmedContent =
+      typeof body?.content === 'string' ? body.content.trim() : '';
+    if (!trimmedContent) {
+      throw new BadRequestException('Le contenu du message ne peut pas être vide');
+    }
+    if (trimmedContent.length > 4000) {
+      throw new BadRequestException(
+        'Le message est trop long (maximum 4000 caractères)',
+      );
+    }
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders();
+
+    await this.chatService.streamMessage(
+      session.user.id,
+      trimmedContent,
+      userLang,
+      res,
+    );
   }
 }

@@ -64,9 +64,11 @@ function ChatPage() {
   const [showSuggestions, setShowSuggestions] = useState(true)
   const [input, setInput] = useState('')
   const [isLoading, setIsLoading] = useState(false)
+  const [isStreaming, setIsStreaming] = useState(false)
   const [currentScore, setCurrentScore] = useState(0)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const isBusy = isLoading || isStreaming
 
   const suggestionPrompts = [
     t('chat.suggestion1', { type: mbtiType }),
@@ -135,28 +137,34 @@ function ChatPage() {
   }, [user?.id, t])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, isLoading])
+    messagesEndRef.current?.scrollIntoView({
+      behavior: isStreaming ? 'auto' : 'smooth',
+    })
+  }, [messages, isLoading, isStreaming])
 
   useEffect(() => {
-    if (!isLoading && inputRef.current) {
+    if (!isBusy && inputRef.current) {
       setTimeout(() => {
         inputRef.current?.focus()
       }, 10)
     }
-  }, [isLoading])
+  }, [isBusy])
 
   const sendContent = async (textToSend: string) => {
     const trimmed = textToSend.trim()
-    if (!trimmed || !user?.id || isLoading) return
+    if (!trimmed || !user?.id || isBusy) return
 
     setMessages((prev) => [...prev, { role: 'user', content: trimmed }])
     setInput('')
     setShowSuggestions(false)
     setIsLoading(true)
 
+    let hasCreatedAssistantBubble = false
+    let streamedText = ''
+    let finalScore: number | undefined
+
     try {
-      const res = await window.fetch('/api/chat/send', {
+      const res = await window.fetch('/api/chat/stream', {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -166,28 +174,119 @@ function ChatPage() {
         body: JSON.stringify({ content: trimmed }),
       })
 
-      if (!res.ok) throw new Error('Network error')
+      if (!res.ok || !res.body) {
+        throw new Error('Erreur réseau lors de la connexion au coach')
+      }
 
-      const result = await res.json()
+      const reader = res.body.getReader()
+      const decoder = new TextDecoder()
+      let sseBuffer = ''
 
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: result.reply },
-      ])
+      while (true) {
+        const { value, done } = await reader.read()
+        if (done) break
 
-      if (result.newScore !== undefined) {
-        setCurrentScore(result.newScore)
+        sseBuffer += decoder.decode(value, { stream: true })
+        const events = sseBuffer.split('\n\n')
+        sseBuffer = events.pop() || ''
+
+        for (const rawEvent of events) {
+          const lines = rawEvent.split('\n')
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue
+            const jsonStr = line.slice(6).trim()
+            if (!jsonStr) continue
+
+            const event = JSON.parse(jsonStr) as {
+              type: 'chunk' | 'done' | 'error'
+              content?: string
+              reply?: string
+              newScore?: number
+              message?: string
+            }
+
+            if (event.type === 'error') {
+              throw new Error(event.message || t('chat.sendError'))
+            }
+
+            if (event.type === 'chunk' && event.content) {
+              streamedText += event.content
+              const currentText = streamedText
+
+              if (!hasCreatedAssistantBubble) {
+                hasCreatedAssistantBubble = true
+                setIsLoading(false)
+                setIsStreaming(true)
+                setMessages((prev) => [
+                  ...prev,
+                  { role: 'assistant', content: currentText },
+                ])
+              } else {
+                setMessages((prev) => {
+                  const updated = [...prev]
+                  const lastIdx = updated.length - 1
+                  if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
+                    updated[lastIdx] = {
+                      ...updated[lastIdx],
+                      content: currentText,
+                    }
+                  }
+                  return updated
+                })
+              }
+            }
+
+            if (event.type === 'done') {
+              if (event.reply) {
+                streamedText = event.reply
+                const finalText = streamedText
+
+                if (!hasCreatedAssistantBubble) {
+                  hasCreatedAssistantBubble = true
+                  setIsLoading(false)
+                  setMessages((prev) => [
+                    ...prev,
+                    { role: 'assistant', content: finalText },
+                  ])
+                } else {
+                  setMessages((prev) => {
+                    const updated = [...prev]
+                    const lastIdx = updated.length - 1
+                    if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
+                      updated[lastIdx] = {
+                        ...updated[lastIdx],
+                        content: finalText,
+                      }
+                    }
+                    return updated
+                  })
+                }
+              }
+
+              if (event.newScore !== undefined) {
+                finalScore = event.newScore
+                setCurrentScore(event.newScore)
+              }
+            }
+          }
+        }
+      }
+
+      if (finalScore !== undefined) {
+        setCurrentScore(finalScore)
       }
 
       if (
-        result.reply &&
-        (result.reply.includes('Sanctuaire') ||
-          result.reply.includes('Sanctuary') ||
-          result.reply.includes('méditation profonde') ||
-          result.reply.includes('revenir demain') ||
-          result.reply.includes('daily limit') ||
-          result.reply.includes('deep meditation') ||
-          result.reply.includes('come back tomorrow'))
+        streamedText &&
+        (streamedText.includes('Sanctuaire') ||
+          streamedText.includes('Sanctuary') ||
+          streamedText.includes('méditation profonde') ||
+          streamedText.includes('revenir demain') ||
+          streamedText.includes('daily limit') ||
+          streamedText.includes('deep state of meditation') ||
+          streamedText.includes('deep meditation') ||
+          streamedText.includes('return tomorrow') ||
+          streamedText.includes('come back tomorrow'))
       ) {
         toast(t('chat.dailyLimitTitle'), {
           description: t('chat.dailyLimitDesc'),
@@ -199,10 +298,13 @@ function ChatPage() {
       }
     } catch (error) {
       toast.error(t('chat.sendError'))
-      setMessages((prev) => prev.slice(0, -1))
+      setMessages((prev) =>
+        hasCreatedAssistantBubble ? prev.slice(0, -2) : prev.slice(0, -1),
+      )
       setInput(trimmed)
     } finally {
       setIsLoading(false)
+      setIsStreaming(false)
     }
   }
 
@@ -272,6 +374,8 @@ function ChatPage() {
       <main className="flex-1 overflow-y-auto px-4 py-6 z-10 space-y-6">
         {messages.map((msg, index) => {
           const isAi = msg.role === 'assistant'
+          const isStreamingBubble =
+            isStreaming && isAi && index === messages.length - 1
           return (
             <motion.div
               key={index}
@@ -301,7 +405,10 @@ function ChatPage() {
                     : 'rounded-br-sm bg-[#e9c349]/10 border border-[#e9c349]/20 text-[#e9c349]'
                 }`}
               >
-                {msg.content}
+                <span className="whitespace-pre-wrap">{msg.content}</span>
+                {isStreamingBubble && (
+                  <span className="ml-1 inline-block h-3.5 w-0.5 translate-y-0.5 animate-pulse rounded-full bg-[#e9c349] align-baseline" />
+                )}
               </div>
             </motion.div>
           )
@@ -333,7 +440,7 @@ function ChatPage() {
       <footer className="flex-none p-4 z-10 bg-[#001809] border-t border-white/5 pb-safe">
         <div className="max-w-2xl mx-auto">
           <AnimatePresence>
-            {showSuggestions && !isLoading && (
+            {showSuggestions && !isBusy && (
               <motion.div
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -385,12 +492,12 @@ function ChatPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder={t('chat.placeholder')}
-                disabled={isLoading}
+                disabled={isBusy}
                 className="w-full rounded-full border border-white/10 bg-[rgba(197,192,254,0.02)] px-6 py-4 text-sm text-[#c9ebd0] placeholder:text-[#c8c5d0]/30 focus:outline-none focus:ring-1 focus:ring-[#c5c0fe]/30 disabled:opacity-50 pr-14"
               />
               <Button
                 type="submit"
-                disabled={!input.trim() || isLoading}
+                disabled={!input.trim() || isBusy}
                 size="icon"
                 className="absolute right-2 top-2 h-10 w-10 rounded-full bg-[#c5c0fe] text-[#001809] hover:bg-[#c5c0fe]/80 transition-transform active:scale-90 disabled:opacity-50 disabled:active:scale-100"
               >
