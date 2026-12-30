@@ -9,9 +9,9 @@ export function Footer() {
       <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 md:flex-row">
         <div className="flex items-center gap-2 text-[#e9c349]">
           <img
-            src="/logo.png"
+            src="/logo.png?v=5"
             alt="SoulType"
-            className="h-8 w-8 object-contain"
+            className="h-8 w-8 rounded-lg object-contain"
           />
           <span className="font-serif text-xl font-normal tracking-tight">
             SoulType

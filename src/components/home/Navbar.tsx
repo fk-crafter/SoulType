@@ -45,9 +45,9 @@ export function Navbar() {
         >
           <div className="flex h-9 w-9 sm:h-11 sm:w-11 items-center justify-center shrink-0">
             <img
-              src="/logo.png"
+              src="/logo.png?v=5"
               alt="SoulType"
-              className="h-full w-full object-contain"
+              className="h-full w-full rounded-xl object-contain"
             />
           </div>
           <span className="whitespace-nowrap font-serif text-xl sm:text-2xl font-normal tracking-tight text-[#e9c349]">

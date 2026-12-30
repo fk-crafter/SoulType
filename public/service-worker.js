@@ -1,4 +1,4 @@
-const CACHE_NAME = 'selfmap-cache-v5'
+const CACHE_NAME = 'soultype-cache-v6'
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -36,8 +36,8 @@ self.addEventListener('push', (event) => {
     title: 'Le Sanctuaire 🌿',
     body: 'Votre Soul Coach vous attend pour votre rituel quotidien.',
     url: '/journal',
-    icon: '/logo.png',
-    badge: '/favicon.ico',
+    icon: '/logo.png?v=5',
+    badge: '/favicon.ico?v=5',
   }
 
   if (event.data) {
@@ -51,8 +51,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: data.body,
-    icon: data.icon || '/logo.png',
-    badge: data.badge || '/favicon.ico',
+    icon: data.icon || '/logo.png?v=5',
+    badge: data.badge || '/favicon.ico?v=5',
     data: {
       url: data.url || '/dashboard',
     },

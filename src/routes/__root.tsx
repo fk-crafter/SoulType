@@ -142,7 +142,7 @@ export const Route = createRootRoute({
       },
       {
         rel: 'apple-touch-icon',
-        href: '/logo.png',
+        href: '/logo.png?v=5',
       },
       {
         rel: 'canonical',
@@ -242,7 +242,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang={i18n.language || 'en'} suppressHydrationWarning>
       <head>
-        <link rel="icon" type="image/x-icon" href="/favicon.ico?v=4" />
+        <link rel="icon" type="image/png" href="/favicon.ico?v=5" />
         <link rel="manifest" href="/manifest.json" />
 
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
