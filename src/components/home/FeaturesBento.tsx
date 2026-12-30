@@ -26,7 +26,7 @@ export function FeaturesBento() {
   const [isJournalOpen, setIsJournalOpen] = useState(false)
   const [isAiTyping, setIsAiTyping] = useState(true)
 
-  const isChatInView = useInView(chatCardRef, { amount: 0.75 })
+  const isChatInView = useInView(chatCardRef, { amount: 0.3 })
 
   useEffect(() => {
     if (!isChatInView) {
@@ -89,7 +89,7 @@ export function FeaturesBento() {
           ref={chatCardRef}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-220px' }}
+          viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, ease: 'easeOut' }}
           className="md:col-span-2"
         >
@@ -143,7 +143,7 @@ export function FeaturesBento() {
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-220px' }}
+          viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, delay: 0.1, ease: 'easeOut' }}
           className="md:row-span-2"
         >
@@ -205,7 +205,7 @@ export function FeaturesBento() {
           ref={scoreRef}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-220px' }}
+          viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, delay: 0.2, ease: 'easeOut' }}
         >
           <Card className="group relative flex h-full flex-col justify-between overflow-hidden border border-[#e9c349]/20 bg-[rgba(233,195,73,0.02)] p-6 transition-colors hover:bg-[rgba(233,195,73,0.05)] backdrop-blur-xl md:p-8">
@@ -247,7 +247,7 @@ export function FeaturesBento() {
           ref={journalRef}
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: '-220px' }}
+          viewport={{ once: true, amount: 0.15 }}
           transition={{ duration: 0.5, delay: 0.3, ease: 'easeOut' }}
         >
           <Card
