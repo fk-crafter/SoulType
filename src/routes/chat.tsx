@@ -66,8 +66,11 @@ function ChatPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
   const [currentScore, setCurrentScore] = useState(0)
+  const mainRef = useRef<HTMLElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const streamingTextRef = useRef<HTMLSpanElement>(null)
+  const rafIdRef = useRef<number | null>(null)
   const isBusy = isLoading || isStreaming
 
   const suggestionPrompts = [
@@ -137,10 +140,17 @@ function ChatPage() {
   }, [user?.id, t])
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: isStreaming ? 'auto' : 'smooth',
-    })
+    if (isStreaming) return
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages, isLoading, isStreaming])
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (!isBusy && inputRef.current) {
@@ -161,7 +171,76 @@ function ChatPage() {
 
     let hasCreatedAssistantBubble = false
     let streamedText = ''
+    let targetChars: string[] = []
+    let shownFloat = 0
+    let shownCount = 0
+    let networkDone = false
+    let smoothLoopStarted = false
+    let resolveSmoothDone: (() => void) | null = null
+    const smoothDonePromise = new Promise<void>((resolve) => {
+      resolveSmoothDone = resolve
+    })
     let finalScore: number | undefined
+
+    const startSmoothLoop = () => {
+      if (smoothLoopStarted) return
+      smoothLoopStarted = true
+      let lastTime = window.performance.now()
+
+      const tick = (now: number) => {
+        const spanEl = streamingTextRef.current
+        if (!spanEl) {
+          if (networkDone && targetChars.length === 0) {
+            rafIdRef.current = null
+            resolveSmoothDone?.()
+            return
+          }
+          lastTime = now
+          rafIdRef.current = window.requestAnimationFrame(tick)
+          return
+        }
+
+        const dt = Math.max(4, Math.min(48, now - lastTime))
+        lastTime = now
+        const frameScale = dt / 16.67
+        const total = targetChars.length
+        const backlog = total - shownCount
+
+        if (backlog > 0) {
+          const baseRate = networkDone
+            ? Math.max(3.5, backlog * 0.28)
+            : Math.max(1.5, backlog * 0.13)
+          shownFloat = Math.min(total, shownFloat + baseRate * frameScale)
+          const nextCount = Math.floor(shownFloat)
+
+          if (nextCount > shownCount) {
+            shownCount = nextCount
+            spanEl.textContent = targetChars.slice(0, shownCount).join('')
+
+            const scrollEl = mainRef.current
+            if (scrollEl) {
+              const distFromBottom =
+                scrollEl.scrollHeight -
+                scrollEl.scrollTop -
+                scrollEl.clientHeight
+              if (distFromBottom < 140) {
+                scrollEl.scrollTop = scrollEl.scrollHeight
+              }
+            }
+          }
+        }
+
+        if (networkDone && shownCount >= targetChars.length) {
+          rafIdRef.current = null
+          resolveSmoothDone?.()
+          return
+        }
+
+        rafIdRef.current = window.requestAnimationFrame(tick)
+      }
+
+      rafIdRef.current = window.requestAnimationFrame(tick)
+    }
 
     try {
       const res = await window.fetch('/api/chat/stream', {
@@ -211,7 +290,7 @@ function ChatPage() {
 
             if (event.type === 'chunk' && event.content) {
               streamedText += event.content
-              const currentText = streamedText
+              targetChars = Array.from(streamedText)
 
               if (!hasCreatedAssistantBubble) {
                 hasCreatedAssistantBubble = true
@@ -219,47 +298,26 @@ function ChatPage() {
                 setIsStreaming(true)
                 setMessages((prev) => [
                   ...prev,
-                  { role: 'assistant', content: currentText },
+                  { role: 'assistant', content: '' },
                 ])
-              } else {
-                setMessages((prev) => {
-                  const updated = [...prev]
-                  const lastIdx = updated.length - 1
-                  if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
-                    updated[lastIdx] = {
-                      ...updated[lastIdx],
-                      content: currentText,
-                    }
-                  }
-                  return updated
-                })
+                startSmoothLoop()
               }
             }
 
             if (event.type === 'done') {
               if (event.reply) {
                 streamedText = event.reply
-                const finalText = streamedText
+                targetChars = Array.from(streamedText)
 
                 if (!hasCreatedAssistantBubble) {
                   hasCreatedAssistantBubble = true
                   setIsLoading(false)
+                  setIsStreaming(true)
                   setMessages((prev) => [
                     ...prev,
-                    { role: 'assistant', content: finalText },
+                    { role: 'assistant', content: '' },
                   ])
-                } else {
-                  setMessages((prev) => {
-                    const updated = [...prev]
-                    const lastIdx = updated.length - 1
-                    if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
-                      updated[lastIdx] = {
-                        ...updated[lastIdx],
-                        content: finalText,
-                      }
-                    }
-                    return updated
-                  })
+                  startSmoothLoop()
                 }
               }
 
@@ -270,6 +328,26 @@ function ChatPage() {
             }
           }
         }
+      }
+
+      networkDone = true
+      if (smoothLoopStarted) {
+        await smoothDonePromise
+      }
+
+      if (hasCreatedAssistantBubble) {
+        const finalText = streamedText
+        setMessages((prev) => {
+          const updated = [...prev]
+          const lastIdx = updated.length - 1
+          if (lastIdx >= 0 && updated[lastIdx].role === 'assistant') {
+            updated[lastIdx] = {
+              ...updated[lastIdx],
+              content: finalText,
+            }
+          }
+          return updated
+        })
       }
 
       if (finalScore !== undefined) {
@@ -297,6 +375,11 @@ function ChatPage() {
         })
       }
     } catch (error) {
+      networkDone = true
+      if (rafIdRef.current !== null) {
+        window.cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
+      }
       toast.error(t('chat.sendError'))
       setMessages((prev) =>
         hasCreatedAssistantBubble ? prev.slice(0, -2) : prev.slice(0, -1),
@@ -371,7 +454,10 @@ function ChatPage() {
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 py-6 z-10 space-y-6">
+      <main
+        ref={mainRef}
+        className="flex-1 overflow-y-auto px-4 py-6 z-10 space-y-6"
+      >
         {messages.map((msg, index) => {
           const isAi = msg.role === 'assistant'
           const isStreamingBubble =
@@ -405,7 +491,12 @@ function ChatPage() {
                     : 'rounded-br-sm bg-[#e9c349]/10 border border-[#e9c349]/20 text-[#e9c349]'
                 }`}
               >
-                <span className="whitespace-pre-wrap">{msg.content}</span>
+                <span
+                  ref={isStreamingBubble ? streamingTextRef : undefined}
+                  className="whitespace-pre-wrap"
+                >
+                  {msg.content}
+                </span>
                 {isStreamingBubble && (
                   <span className="ml-1 inline-block h-3.5 w-0.5 translate-y-0.5 animate-pulse rounded-full bg-[#e9c349] align-baseline" />
                 )}
