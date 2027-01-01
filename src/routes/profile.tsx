@@ -172,6 +172,17 @@ function ProfilePage() {
             <Button
               asChild
               variant="outline"
+              className="h-11 w-full rounded-full border border-[#e9c349]/25 bg-[#e9c349]/[0.06] text-xs font-semibold text-[#e9c349] hover:bg-[#e9c349]/15"
+            >
+              <Link to="/compatibility">
+                {i18n.language.startsWith('fr')
+                  ? 'Tester ma compatibilité MBTI'
+                  : 'Test my MBTI compatibility'}
+              </Link>
+            </Button>
+            <Button
+              asChild
+              variant="outline"
               className="h-11 w-full rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-[#c9ebd0] hover:bg-white/[0.08]"
             >
               <Link to="/discover">

@@ -13,6 +13,7 @@ import { UserController } from './user/user.controller';
 import { PolarModule } from './polar/polar.module';
 import { SynthesisModule } from './synthesis/synthesis.module';
 import { NotificationsModule } from './notifications/notifications.module';
+import { CompatibilityModule } from './compatibility/compatibility.module';
 
 @Module({
   imports: [
@@ -30,6 +31,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     PolarModule,
     SynthesisModule,
     NotificationsModule,
+    CompatibilityModule,
   ],
   controllers: [AppController, UserController],
   providers: [

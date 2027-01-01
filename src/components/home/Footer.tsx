@@ -18,7 +18,13 @@ export function Footer() {
           </span>
         </div>
 
-        <div className="flex gap-6 text-sm text-[#c8c5d0]/60">
+        <div className="flex flex-wrap justify-center gap-6 text-sm text-[#c8c5d0]/60">
+          <Link
+            to="/compatibility"
+            className="transition-colors hover:text-[#e9c349]"
+          >
+            {t('compatibility.navLabel')}
+          </Link>
           <Link
             to="/privacy"
             className="transition-colors hover:text-[#e9c349]"

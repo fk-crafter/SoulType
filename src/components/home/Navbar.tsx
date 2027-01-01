@@ -57,6 +57,12 @@ export function Navbar() {
 
         <div className="flex shrink-0 items-center gap-3 sm:gap-6">
           <Link
+            to="/compatibility"
+            className="hidden sm:inline-flex whitespace-nowrap text-xs sm:text-sm font-medium text-[#c8c5d0] transition-colors hover:text-[#e9c349]"
+          >
+            {t('compatibility.navLabel')}
+          </Link>
+          <Link
             to="/login"
             className="whitespace-nowrap text-xs sm:text-sm font-medium text-[#c8c5d0] transition-colors hover:text-[#e9c349]"
           >

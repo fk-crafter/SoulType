@@ -17,6 +17,15 @@ export interface InsightSynthesis {
   new_facts: string[];
 }
 
+export interface CompatibilityAnalysis {
+  score: number;
+  headline: string;
+  summary: string;
+  synergies: string[];
+  frictionPoints: string[];
+  coachAdvice: string;
+}
+
 @Injectable()
 export class AiService {
   private aiClient: OpenAI;
@@ -528,6 +537,170 @@ Generate the weekly synthesis now in JSON format.`;
         intention: isFr
           ? 'Prends quelques minutes chaque soir pour déposer une pensée dans ton journal.'
           : 'Take a few minutes each evening to record a thought in your journal.',
+      };
+    }
+  }
+
+  async generateCompatibilityAnalysis(
+    typeA: string,
+    typeB: string,
+    relationType: 'romantic' | 'friendship' | 'work',
+    lang: string = 'en',
+  ): Promise<CompatibilityAnalysis> {
+    const isFr = lang.toLowerCase().startsWith('fr');
+    const relationLabel = isFr
+      ? relationType === 'romantic'
+        ? 'relation amoureuse / couple'
+        : relationType === 'friendship'
+          ? 'amitié profonde'
+          : 'collaboration professionnelle'
+      : relationType === 'romantic'
+        ? 'romantic relationship'
+        : relationType === 'friendship'
+          ? 'close friendship'
+          : 'professional collaboration';
+
+    const systemPrompt = isFr
+      ? `Tu es un psychologue expert en typologie MBTI et fonctions cognitives jungiennes (Ni, Ne, Si, Se, Ti, Te, Fi, Fe) pour l'application SoulType.
+Analyse la compatibilité entre ${typeA} et ${typeB} dans le contexte : ${relationLabel}.
+
+Réponds STRICTEMENT en JSON valide avec exactement ces 6 clés en français :
+1. "score": un entier réaliste entre 52 et 98 reflétant leur alchimie cognitive dans ce contexte.
+2. "headline": un titre poétique et mémorable de 2 à 5 mots résumant ce duo (ex: "Alchimie Intuitive", "Équilibre Magnétique", "Complémentarité Audacieuse").
+3. "summary": 2 à 3 phrases chaleureuses, nuancées et pertinentes expliquant comment leurs fonctions cognitives interagissent.
+4. "synergies": un tableau JSON de exactement 3 forces concrètes de ce duo (1 phrase courte chacune, max 16 mots).
+5. "frictionPoints": un tableau JSON de exactement 2 points de vigilance réalistes (1 phrase courte chacun, max 18 mots).
+6. "coachAdvice": 1 conseil concret, bienveillant et actionnable du Soul Coach (1 à 2 phrases).`
+      : `You are an expert psychologist in MBTI typology and Jungian cognitive functions (Ni, Ne, Si, Se, Ti, Te, Fi, Fe) for the SoulType app.
+Analyze the compatibility between ${typeA} and ${typeB} in the context of: ${relationLabel}.
+
+Respond STRICTLY in valid JSON with exactly these 6 keys in English:
+1. "score": a realistic integer between 52 and 98 reflecting their cognitive chemistry in this context.
+2. "headline": a poetic, memorable 2 to 5 word title summarizing this duo (e.g., "Intuitive Alchemy", "Magnetic Balance", "Bold Complementarity").
+3. "summary": 2 to 3 warm, insightful, nuanced sentences explaining how their cognitive functions interact.
+4. "synergies": a JSON array of exactly 3 concrete strengths of this duo (1 short sentence each, max 16 words).
+5. "frictionPoints": a JSON array of exactly 2 realistic watch-outs (1 short sentence each, max 18 words).
+6. "coachAdvice": 1 concrete, compassionate, actionable piece of advice from the Soul Coach (1 to 2 sentences).`;
+
+    try {
+      const response = await this.aiClient.chat.completions.create({
+        model: 'openai/gpt-oss-120b',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          {
+            role: 'user',
+            content: `${typeA} x ${typeB} (${relationLabel})`,
+          },
+        ],
+        temperature: 0.65,
+        max_tokens: 900,
+        response_format: { type: 'json_object' },
+      });
+
+      const content = response.choices[0].message.content;
+      if (!content) throw new Error('Empty compatibility response');
+
+      interface CompatibilityAiJson {
+        score?: unknown;
+        headline?: unknown;
+        summary?: unknown;
+        synergies?: unknown;
+        frictionPoints?: unknown;
+        coachAdvice?: unknown;
+      }
+
+      const parsed = JSON.parse(content) as CompatibilityAiJson;
+      const rawScore =
+        typeof parsed.score === 'number'
+          ? Math.round(parsed.score)
+          : Number(parsed.score) || 78;
+      const score = Math.max(40, Math.min(99, rawScore));
+
+      const synergies = Array.isArray(parsed.synergies)
+        ? parsed.synergies
+            .filter((item): item is string => typeof item === 'string')
+            .slice(0, 3)
+        : [];
+      const frictionPoints = Array.isArray(parsed.frictionPoints)
+        ? parsed.frictionPoints
+            .filter((item): item is string => typeof item === 'string')
+            .slice(0, 2)
+        : [];
+
+      return {
+        score,
+        headline:
+          (typeof parsed.headline === 'string' && parsed.headline.trim()) ||
+          (isFr ? 'Résonance Singulière' : 'Unique Resonance'),
+        summary:
+          (typeof parsed.summary === 'string' && parsed.summary.trim()) ||
+          (isFr
+            ? `L'alliance entre ${typeA} et ${typeB} crée un dialogue cognitif riche où chaque perspective éclaire l'autre.`
+            : `The pairing of ${typeA} and ${typeB} creates a rich cognitive dialogue where each perspective illuminates the other.`),
+        synergies:
+          synergies.length > 0
+            ? synergies
+            : isFr
+              ? [
+                  'Complémentarité naturelle dans la manière de percevoir le monde.',
+                  'Stimulation mutuelle propice à la croissance personnelle.',
+                  'Équilibre entre vision, écoute et passage à l’action.',
+                ]
+              : [
+                  'Natural complementarity in how you perceive the world.',
+                  'Mutual stimulation that nurtures personal growth.',
+                  'Healthy balance between vision, empathy, and action.',
+                ],
+        frictionPoints:
+          frictionPoints.length > 0
+            ? frictionPoints
+            : isFr
+              ? [
+                  'Des rythmes de décision ou de communication parfois différents.',
+                  'Besoin de clarifier vos attentes plutôt que de les supposer.',
+                ]
+              : [
+                  'Different rhythms in decision-making or communication.',
+                  'Need to express expectations clearly instead of assuming.',
+                ],
+        coachAdvice:
+          (typeof parsed.coachAdvice === 'string' &&
+            parsed.coachAdvice.trim()) ||
+          (isFr
+            ? 'Prenez le temps de nommer ce dont chacun a besoin pour se sentir compris, surtout dans les moments de fatigue.'
+            : 'Take time to name what each of you needs to feel understood, especially during stressful moments.'),
+      };
+    } catch (error) {
+      console.error('Compatibility AI Error:', error);
+      return {
+        score: 79,
+        headline: isFr ? 'Équilibre Complémentaire' : 'Complementary Balance',
+        summary: isFr
+          ? `Le duo ${typeA} et ${typeB} unit deux manières singulières de lire le monde. Avec de la curiosité mutuelle, vos différences deviennent un véritable levier d'évolution.`
+          : `The ${typeA} and ${typeB} duo brings together two distinct ways of reading the world. With mutual curiosity, your differences become a catalyst for growth.`,
+        synergies: isFr
+          ? [
+              'Regard complémentaire sur les défis du quotidien.',
+              'Capacité à élargir la zone de confort de l’autre.',
+              'Potentiel d’échanges profonds et authentiques.',
+            ]
+          : [
+              'Complementary lens on everyday challenges.',
+              'Ability to expand each other’s comfort zone.',
+              'Strong potential for deep, authentic conversations.',
+            ],
+        frictionPoints: isFr
+          ? [
+              'Différences de tempo entre réflexion et action.',
+              'Sensibilités distinctes face aux non-dits.',
+            ]
+          : [
+              'Different pacing between reflection and action.',
+              'Distinct sensitivities around unspoken expectations.',
+            ],
+        coachAdvice: isFr
+          ? 'Accueillez vos différences comme deux cartes du même territoire plutôt que comme deux camps opposés.'
+          : 'Treat your differences as two maps of the same territory rather than opposing sides.',
       };
     }
   }
